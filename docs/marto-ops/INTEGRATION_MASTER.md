@@ -15606,3 +15606,376 @@ Não é necessário alterar código para simplesmente aguardar essa etapa.
 - configuração inválida continua fail-closed;
 - `docs/marto-ia/` permanece fora dos checkpoints de integração;
 - alterações futuras continuam seguindo contrato -> teste -> implementação -> validação -> checkpoint.
+
+## Fundacao financeira multicanal - contratos FIN v1
+
+### Estado e objetivo
+
+Estado: definicao arquitetural anterior a implementacao.
+
+HEAD de referencia:
+e47ac56a9600ad88944c5ead27ca33297e71ef44
+
+A Central de Vendas ja possui identificacao de origem na lista
+e no detalhe, busca por ID externo e filtro multicanal.
+
+A integracao real com Mercado Livre permanece adiada.
+Nenhuma ativacao ou alteracao de credencial e autorizada aqui.
+
+O Marto deve compreender a origem, o motivo, o valor, o efeito
+e a resolucao de cada movimentacao financeira.
+
+O financeiro nao deve ser apenas uma reproducao do extrato
+de um marketplace ou provedor de pagamentos.
+
+O aprendizado operacional do Marto Ops serve como evidencia
+de necessidades reais, sem transformar o Marto em um ERP
+limitado a um unico canal.
+
+### FIN-01 - Precisao monetaria
+
+- Valores monetarios devem possuir moeda e unidade explicitas.
+- Utilizar centavos inteiros ou decimal exato conforme o contrato.
+- Nao utilizar ponto flutuante como fonte de verdade financeira.
+- Distinguir representacao da API de formatacao localizada.
+- Nao remover separadores decimais indiscriminadamente.
+- Valores ausentes, invalidos ou ambiguos nao equivalem a zero.
+- Validar limites numericos e regras explicitas de arredondamento.
+- Lista, detalhe, API e relatorios devem produzir valores consistentes.
+- Preservar precos historicos e snapshots dos pedidos.
+- Nao alterar valores historicos sem politica explicita e auditoria.
+
+### FIN-02 - Independencia das dimensoes da venda
+
+Uma venda possui dimensoes distintas:
+
+- comercial;
+- pagamento do comprador;
+- logistica de ida;
+- logistica reversa;
+- pos-venda;
+- financeira do vendedor;
+- conciliacao;
+- pendencias operacionais.
+
+O encerramento de uma dimensao nao encerra automaticamente
+as demais.
+
+Um pedido extraviado pode estar financeiramente regularizado.
+
+Um pedido devolvido pode possuir ressarcimento integral ou parcial.
+
+O sistema nao deve marcar uma entrega inexistente para permitir
+o encerramento financeiro de uma venda.
+
+### FIN-03 - Conciliacao de movimentacoes
+
+Cada movimentacao deve preservar sua origem, conta, moeda,
+valor, direcao, natureza, identificadores e datas relevantes.
+
+Distinguir:
+
+- movimentacao identificada;
+- vinculacao sugerida;
+- vinculacao confirmada;
+- conciliacao parcial;
+- conciliacao completa;
+- divergencia;
+- movimentacao sem vinculo conhecido;
+- movimentacao pertencente a conta, sem pedido individual.
+
+Uma venda pode possuir varias movimentacoes financeiras.
+
+Uma movimentacao pode estar associada a varios pedidos,
+desde que exista base comprovavel para sua distribuicao.
+
+A soma das parcelas deve respeitar o valor original,
+preservando eventual saldo ainda nao alocado.
+
+Valor e data semelhantes, isoladamente, nao comprovam identidade.
+
+### FIN-04 - Retencoes e desbloqueios
+
+Controlar separadamente:
+
+- valor retido;
+- motivo conhecido ou desconhecido;
+- conta financeira afetada;
+- pedido, pagamento ou reclamacao relacionada, quando comprovado;
+- inicio da retencao;
+- prazo informado pela origem, quando disponivel;
+- desbloqueio parcial ou integral;
+- valor convertido em perda ou debito definitivo.
+
+Uma retencao nao deve ser considerada automaticamente prejuizo.
+
+Nem toda retencao precisa pertencer a um pedido especifico.
+
+Retencoes posteriores a uma liberacao devem permanecer rastreaveis.
+
+### FIN-05 - Estornos de frete
+
+Distinguir:
+
+- cobranca original da etiqueta;
+- solicitacao de cancelamento;
+- protocolo de atendimento;
+- aprovacao do cancelamento;
+- valor esperado de estorno;
+- credito efetivamente identificado;
+- diferenca pendente;
+- custo de transporte alternativo.
+
+Cancelar uma etiqueta nao comprova recebimento do estorno.
+
+Estornos devem permanecer relacionados aos pedidos originais.
+
+Em envios agrupados, o custo efetivo deve ser distribuido
+por criterio explicito, sem duplicar a despesa.
+
+Preservar o custo original e todas as correcoes posteriores.
+
+### FIN-06 - Ressarcimentos e indenizacoes
+
+Permitir acompanhar ressarcimentos relacionados a:
+
+- extravio;
+- avaria;
+- devolucao danificada;
+- mercadoria nao recebida;
+- outras ocorrencias reconhecidas pelo responsavel.
+
+Distinguir solicitacao, analise, aprovacao, negativa,
+credito parcial, credito integral e conciliacao.
+
+Aprovacao nao comprova recebimento.
+
+Registrar o responsavel, o protocolo e a evidencia disponivel.
+
+Nao confundir indenizacao com uma nova venda comercial.
+
+### FIN-07 - Devolucoes e pos-venda
+
+Separar:
+
+- solicitacao de devolucao;
+- autorizacao;
+- coleta ou postagem;
+- transporte reverso;
+- recebimento fisico;
+- conferencia da mercadoria;
+- condicao do produto;
+- destino do estoque;
+- contestacao;
+- reembolso ao comprador;
+- ressarcimento ao vendedor;
+- encerramento operacional e financeiro.
+
+Receber um produto avariado nao significa disponibiliza-lo
+automaticamente para revenda.
+
+Uma devolucao encerrada deve preservar seu historico,
+sem manter pendencias inexistentes.
+
+Devolucoes parciais e multiplas ocorrencias por pedido
+devem ser consideradas nos contratos futuros.
+
+### FIN-08 - Auditoria e historico
+
+Preservar a evidencia original das movimentacoes,
+com acesso restrito e tratamento adequado de dados sensiveis.
+
+Registrar origem, data do acontecimento, data de importacao,
+identificadores, protocolos e alteracoes de conciliacao.
+
+Correcao manual deve registrar autor, motivo e evidencia.
+
+Nao apagar acontecimentos financeiros anteriores para
+simular um estado atual correto.
+
+Reversoes e ajustes devem permanecer rastreaveis.
+
+### FIN-09 - Idempotencia e concorrencia
+
+Reimportar um relatorio ou receber novamente uma notificacao
+nao deve duplicar lancamentos financeiros.
+
+A identidade da movimentacao deve respeitar o provedor,
+a conta e o identificador efetivamente disponivel.
+
+A mesma operacao observada em relatorios diferentes
+nao deve ser contabilizada duas vezes.
+
+Quando nao existir identidade suficiente, preservar a
+incerteza e exigir politica especifica de conciliacao.
+
+Persistencia futura deve proteger atomicidade e concorrencia.
+
+### FIN-10 - Independencia dos canais e provedores
+
+O modelo financeiro deve atender vendas nativas do Marto
+e vendas originadas em diferentes canais externos.
+
+Canal de venda, provedor de pagamentos e conta financeira
+sao responsabilidades distintas.
+
+Adapters externos normalizam informacoes sem impor
+a estrutura de um marketplace ao dominio do Marto.
+
+Reutilizar Orders, Payments, Wallet e demais fundacoes
+existentes somente apos verificar seus contratos.
+
+Movimentacoes de contas externas nao devem alterar
+automaticamente o saldo da carteira nativa Marto.
+
+Preservar titularidade e autorizacao financeira ja definidas.
+
+Credenciais de Mercado Livre e Mercado Pago permanecem
+separadas conforme os contratos anteriores.
+
+### FIN-11 - Indicadores e divergencias
+
+Distinguir conceitualmente:
+
+- valor bruto dos produtos;
+- valor pago pelo comprador;
+- descontos e subsidios;
+- tarifas e comissoes;
+- custos logisticos;
+- valor liquido previsto;
+- valores a liberar;
+- valores retidos;
+- valores efetivamente liberados;
+- creditos e debitos posteriores;
+- estornos;
+- ressarcimentos;
+- saldo disponivel;
+- resultado operacional;
+- transferencias e saques.
+
+Essas categorias nao sao necessariamente aditivas.
+
+Nao confundir liberacao de dinheiro com transferencia bancaria.
+
+Nao apresentar somatorio de itens como receita efetivamente
+recebida pelo vendedor.
+
+Cada indicador deve declarar sua base, periodo, moeda,
+criterio de inclusao e tratamento de dados incompletos.
+
+Divergencias devem ser visiveis e nao mascaradas como zero.
+
+### FIN-12 - Autoridade e sincronizacao
+
+Preservar os fatos informados por cada fonte.
+
+O marketplace e autoridade sobre seus acontecimentos externos.
+
+O provedor financeiro e autoridade sobre suas movimentacoes.
+
+O Marto e autoridade sobre suas decisoes operacionais,
+registros internos e conciliacoes confirmadas.
+
+Uma atualizacao externa nao deve apagar automaticamente
+uma evidencia operacional interna valida.
+
+Conflitos devem permanecer identificaveis e auditaveis.
+
+Dados ausentes em payload parcial nao comprovam exclusao.
+
+Notificacoes futuras devem ser complementadas por
+reconciliacoes periodicas quando tecnicamente disponiveis.
+
+### Fontes externas candidatas
+
+Avaliar posteriormente, com documentacao oficial atualizada
+e dados autorizados:
+
+- pedidos e pagamentos;
+- envios e custos logisticos;
+- reclamacoes e mediacoes;
+- devolucoes;
+- cobrancas e bonificacoes;
+- relatorios financeiros;
+- liberacoes, retencoes, estornos e ressarcimentos.
+
+A disponibilidade de identificadores, permissoes, historico
+e cobertura de cada API ainda precisa ser comprovada.
+
+Nao assumir que todo ressarcimento pode ser associado
+automaticamente a uma venda.
+
+Prever importacao de relatorios como mecanismo complementar
+de conciliacao, auditoria e recuperacao de informacoes.
+
+### Cenarios obrigatorios para validacao futura
+
+1. Venda paga com liberacao futura.
+2. Venda liberada e posteriormente retida por reclamacao.
+3. Retencao sem pedido identificavel.
+4. Etiqueta cancelada sem estorno recebido.
+5. Estorno parcial de frete.
+6. Estorno recebido sem identificacao conclusiva da venda.
+7. Envio por fora com custo alternativo.
+8. Envio agrupado com rateio sem duplicacao.
+9. Extravio com ressarcimento integral.
+10. Extravio com ressarcimento parcial.
+11. Devolucao recebida avariada e indenizada.
+12. Devolucao encerrada sem pendencia financeira.
+13. Reclamacao encerrada com credito ainda pendente.
+14. Importacao repetida da mesma movimentacao.
+15. Mesma operacao observada em fontes diferentes.
+16. Movimentacoes de contas diferentes com IDs semelhantes.
+17. Venda com varios pagamentos ou ajustes.
+18. Valores invalidos, ausentes ou ambiguos.
+19. Consistencia de centavos entre lista, detalhe e relatorios.
+20. Atualizacao externa antiga sem regressao indevida.
+21. Conciliacao manual auditavel e reversivel.
+22. Movimentacao externa sem alterar a Wallet nativa.
+23. Acesso operacional sem alterar titularidade financeira.
+
+### Proxima fronteira imediata
+
+A auditoria monetaria da Central de Vendas identificou
+conversoes duplicadas e risco na interpretacao de pontos
+decimais.
+
+Tambem identificou um indicador Receita (MVP) cuja base
+atual e o somatorio dos itens dos pedidos filtrados.
+
+A proxima microetapa sera definir o contrato tecnico
+de precisao monetaria antes de implementar sua correcao.
+
+Sequencia imediata:
+
+1. Definir entradas monetarias validas e ambiguas.
+2. Definir representacao exata e tratamento de erros.
+3. Criar testes RED para os comportamentos incorretos.
+4. Implementar a menor correcao reutilizavel.
+5. Validar sua aplicacao progressiva nas telas existentes.
+6. Auditar separadamente os calculos do backend.
+7. Corrigir a semantica dos indicadores comerciais.
+
+A ordem geral de implantacao anteriormente documentada
+permanece preservada.
+
+Esta fundacao nao autoriza antecipar migrations, ativacao
+de marketplaces ou reestruturacao dos modulos financeiros.
+
+### Limites deste checkpoint
+
+Este checkpoint e exclusivamente documental.
+
+Nao cria modelos Prisma.
+Nao executa migration.
+Nao modifica pedidos historicos.
+Nao altera saldo ou carteira.
+Nao executa OAuth.
+Nao conecta Mercado Livre ou Mercado Pago.
+Nao altera permissoes.
+Nao implementa conciliacao financeira.
+Nao declara contratos financeiros ja implementados.
+
+Protecoes anteriores permanecem obrigatorias.
+
+docs/marto-ia/ permanece fora dos checkpoints.
