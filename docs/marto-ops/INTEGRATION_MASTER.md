@@ -16286,3 +16286,145 @@ Nenhuma API externa ativada.
 Proxima etapa oficial: 4 - Equipe e permissoes.
 Financeiro operacional completo permanece na etapa 8.
 Integracao real Mercado Livre permanece adiada.
+
+## Checkpoint - Etapa 3 - precisao monetaria no detalhe do lojista
+
+Data: 2026-11-29.
+Etapa oficial: 3 - Pedido canonico para pedidos externos.
+Contrato relacionado: FIN-01.
+Branch: feat/marto-ops-integration.
+
+Checkpoint anterior:
+b5de60142e032aec46767fa7e1b3b37691f4e5d8
+
+### Implementacao
+
+Arquivo:
+- apps/web/app/dash/merchant/orders/[id]/page.tsx
+
+Funcoes compartilhadas utilizadas:
+- parseOrderPriceCents
+- orderItemTotalCents
+- orderItemsTotalCents
+- formatOrderMoneyBRL
+
+Alteracoes:
+- Remocao dos quatro helpers monetarios antigos.
+- Interpretacao explicita do formato decimal da API.
+- Calculo do preco unitario em centavos exatos.
+- Calculo do subtotal de cada item em centavos exatos.
+- Calculo do total utilizando a fundacao compartilhada.
+- Unificacao dos dois indicadores de total da pagina.
+- Contagem acumulada de unidades com validacao.
+- Protecao contra quantidades invalidas e overflow.
+- Valores monetarios invalidos exibidos como travessao.
+- Preservacao do zero monetario legitimo.
+
+Preservados:
+- Central de vendas anteriormente publicada.
+- Identificacao dos canais de venda.
+- Timeline e historico.
+- Acoes do lojista e regras existentes.
+- Status dos pedidos.
+- Comunicacao com a API.
+- Layout existente.
+
+### Validacoes tecnicas
+
+- 136/136 testes monetarios permanentes aprovados.
+- 18/18 cenarios do detalhe aprovados em memoria.
+- TypeScript de todo o Web aprovado.
+- ESLint da pagina aprovado.
+- Diff e escopo aprovados.
+- Integridade SHA256 aprovada.
+
+Cenarios especificos:
+- Precos decimais serializados.
+- Pedidos com multiplos itens e unidades.
+- Subtotais e totais exatos.
+- Consistencia com o calculo da lista.
+- Preco zero legitimo.
+- Preco desconhecido.
+- Formato monetario invalido.
+- Quantidades invalidas.
+- Pedido vazio ou incompleto.
+- Limites numericos seguros.
+- Colecoes esparsas.
+
+### Validacao visual
+
+Sistema reiniciado e acessado pelo operador.
+Central de vendas carregada normalmente.
+Detalhe do pedido carregado normalmente.
+
+Pedido conferido:
+- Canal Marto.
+- Status criado.
+- Uma linha de produto.
+- Uma unidade.
+- Preco unitario: R$ 100,00.
+- Subtotal: R$ 100,00.
+- Total do resumo: R$ 100,00.
+- Total da secao de itens: R$ 100,00.
+- Total na lista: R$ 100,00.
+- Divergencia visual: zero.
+- Timeline e area de acoes presentes.
+
+### Conferencia HTTP real
+
+Endpoints:
+- GET /orders/:orderId
+- GET /orders/sales
+
+Resultados:
+- HTTP detalhe: 200.
+- HTTP lista: 200.
+- Linhas de produtos: 1.
+- Quantidade total: 1.
+- Precos com parte decimal: 0.
+- Total detalhe: R$ 100,00.
+- Total lista: R$ 100,00.
+- Divergencia em centavos: 0.
+- Conferencia independente com BigInt: PASS.
+
+Nenhum pedido foi modificado para executar a conferencia.
+
+### Limitacoes
+
+- A conferencia HTTP abrangeu um pedido existente.
+- O pedido conferido nao possuia preco fracionario.
+- Precos fracionarios foram validados em testes e simulacoes.
+- Os 18 cenarios de integracao nao sao testes persistentes.
+- Nao houve validacao estrutural completa do payload.
+- Acoes de transicao de status nao foram executadas.
+- Nao houve build global neste checkpoint.
+- Valores de frete, descontos e recebimentos nao foram incorporados.
+- O total representa o somatorio bruto dos itens.
+
+### Continuidade obrigatoria
+
+Microetapa concluida:
+- Precisao monetaria no detalhe dos pedidos do lojista.
+
+Proxima acao:
+- Auditar a lista de pedidos do consumidor.
+- Identificar o contrato monetario e suas fontes.
+- Reutilizar a fundacao monetaria existente quando aplicavel.
+
+Depois:
+1. Integrar a lista de pedidos do consumidor.
+2. Integrar o detalhe dos pedidos do consumidor.
+3. Auditar os calculos monetarios existentes no backend.
+4. Executar regressao global.
+5. Revisar os contratos e o encerramento da etapa 3.
+
+Pendencias monetarias do backend permanecem registradas
+no checkpoint anterior.
+
+Nenhuma alteracao na API, Payments, Wallet ou Prisma.
+Nenhuma migration ou alteracao no banco.
+Nenhuma API externa ativada.
+
+Proxima etapa oficial: 4 - Equipe e permissoes.
+Financeiro operacional completo permanece na etapa 8.
+Integracao real Mercado Livre permanece adiada.

@@ -4,6 +4,12 @@
 import Link from 'next/link';
 import { use, useEffect, useMemo, useState } from 'react';
 import { fetchJSON, type ApiError } from '../../../../../src/lib/api';
+import {
+  parseOrderPriceCents,
+  orderItemTotalCents,
+  orderItemsTotalCents,
+  formatOrderMoneyBRL,
+} from '../../../../../src/lib/money';
 
 function getToken() {
   if (typeof window === 'undefined') return null;
@@ -14,7 +20,7 @@ type OrderItem = {
   id: string;
   productId: string;
   quantity: number;
-  unitPrice: string; // pode vir "299.90" ou "299,90"
+  unitPrice: string; // Decimal serialized by the API.
 };
 
 type OrderEvent = {
@@ -158,34 +164,6 @@ function isSetStatusOk(res: unknown): res is SetStatusOk {
   if (r.ok !== true) return false;
   const ord = r.order as Record<string, unknown> | undefined;
   return !!ord && typeof ord.id === 'string' && typeof ord.status === 'string';
-}
-
-function parseBRNumber(raw: unknown): number | null {
-  if (raw === null || raw === undefined) return null;
-  const s = String(raw).trim();
-  if (!s) return null;
-  const normalized = s.replace(/\./g, '').replace(',', '.');
-  const n = Number(normalized);
-  if (Number.isNaN(n)) return null;
-  return n;
-}
-
-function moneyBRL(n: number) {
-  if (!Number.isFinite(n)) return '—';
-  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
-
-function itemTotal(it: OrderItem) {
-  const q = Number(it.quantity ?? 0);
-  const up = parseBRNumber(it.unitPrice) ?? 0;
-  return q * up;
-}
-
-function totalLabel(order: Order) {
-  const items = Array.isArray(order.items) ? order.items : [];
-  let sum = 0;
-  for (const it of items) sum += itemTotal(it);
-  return moneyBRL(sum);
 }
 
 function sellerActionsForStatus(statusRaw: string) {
@@ -374,10 +352,32 @@ export default function MerchantOrderDetailsPage({
   }, [order?.events]);
 
   const computed = useMemo(() => {
-    const items = order?.items ?? [];
-    const qty = items.reduce((acc, it) => acc + Number(it.quantity ?? 0), 0);
-    const subtotal = items.reduce((acc, it) => acc + itemTotal(it), 0);
-    return { qty, subtotal };
+    const items = order?.items;
+    const subtotalCents = orderItemsTotalCents(items);
+
+    let qty: number | null = null;
+
+    if (Array.isArray(items)) {
+      qty = 0;
+
+      for (const it of items) {
+        const quantity = it?.quantity;
+
+        if (
+          typeof quantity !== 'number' ||
+          !Number.isSafeInteger(quantity) ||
+          quantity <= 0 ||
+          !Number.isSafeInteger(qty + quantity)
+        ) {
+          qty = null;
+          break;
+        }
+
+        qty += quantity;
+      }
+    }
+
+    return { qty, subtotalCents };
   }, [order]);
 
   async function doSetStatus(toStatus: string) {
@@ -567,12 +567,12 @@ export default function MerchantOrderDetailsPage({
 
                 <div className="flex items-center justify-between text-white/80">
                   <span className="text-white/70">Itens</span>
-                  <span className="text-white/95">{computed.qty}</span>
+                  <span className="text-white/95">{computed.qty ?? '\u2014'}</span>
                 </div>
 
                 <div className="flex items-center justify-between text-white/80">
                   <span className="text-white/70">Total</span>
-                  <span className="text-white/95">{moneyBRL(computed.subtotal)}</span>
+                  <span className="text-white/95">{formatOrderMoneyBRL(computed.subtotalCents)}</span>
                 </div>
               </div>
 
@@ -649,15 +649,15 @@ export default function MerchantOrderDetailsPage({
                   </div>
 
                   <div className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-white/85">
-                    Total: {totalLabel(order)}
+                    Total: {formatOrderMoneyBRL(computed.subtotalCents)}
                   </div>
                 </div>
 
                 {Array.isArray(order.items) && order.items.length > 0 ? (
                   <div className="grid gap-2">
                     {order.items.map((it) => {
-                      const up = parseBRNumber(it.unitPrice) ?? 0;
-                      const line = itemTotal(it);
+                      const upCents = parseOrderPriceCents(it.unitPrice, 'decimal');
+                      const lineCents = orderItemTotalCents(it);
 
                       return (
                         <div
@@ -678,13 +678,13 @@ export default function MerchantOrderDetailsPage({
                                   Qtd: <span className="text-white/85 font-semibold">{it.quantity}</span>
                                 </span>
                                 <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1">
-                                  Unit: <span className="text-white/85 font-semibold">{moneyBRL(up)}</span>
+                                  Unit: <span className="text-white/85 font-semibold">{formatOrderMoneyBRL(upCents)}</span>
                                 </span>
                               </div>
                             </div>
 
                             <div className="text-sm font-semibold text-white/90">
-                              {moneyBRL(line)}
+                              {formatOrderMoneyBRL(lineCents)}
                             </div>
                           </div>
                         </div>
