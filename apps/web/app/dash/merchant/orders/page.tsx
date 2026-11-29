@@ -5,6 +5,11 @@ import Link from 'next/link';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { fetchJSON, type ApiError } from '../../../../src/lib/api';
+import {
+  orderItemsTotalCents,
+  sumOrderTotalsCents,
+  formatOrderMoneyBRL,
+} from '../../../../src/lib/money';
 
 function getToken() {
   if (typeof window === 'undefined') return null;
@@ -59,32 +64,11 @@ function fmt(dt: string) {
   }
 }
 
-function parseBRNumber(raw: unknown): number | null {
-  if (raw === null || raw === undefined) return null;
-  const s = String(raw).trim();
-  if (!s) return null;
-  const normalized = s.replace(/\./g, '').replace(',', '.');
-  const n = Number(normalized);
-  if (Number.isNaN(n)) return null;
-  return n;
-}
 
-function totalNumber(order: Order) {
-  const items = Array.isArray(order.items) ? order.items : [];
-  let sum = 0;
-  for (const it of items) {
-    const q = Number(it.quantity ?? 0);
-    const up = parseBRNumber(it.unitPrice) ?? 0;
-    sum += q * up;
-  }
-  return sum;
-}
 
-function moneyBRL(value: number) {
-  const n = Number(value ?? 0);
-  if (!Number.isFinite(n)) return '—';
-  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
+
+
+
 
 function salesChannelLabel(type?: string | null) {
   const value = String(type ?? '').toUpperCase();
@@ -369,12 +353,13 @@ function MerchantOrdersListContent() {
   const summary = useMemo(() => {
     // KPIs baseados no “sorted” (já com filtros)
     const byStatus = new Map<string, number>();
-    let revenue = 0;
+    const grossTotalCents = sumOrderTotalsCents(
+      sorted.map((o) => orderItemsTotalCents(o.items)),
+    );
 
     for (const o of sorted) {
       const s = String(o.status ?? '—').toUpperCase();
       byStatus.set(s, (byStatus.get(s) ?? 0) + 1);
-      revenue += totalNumber(o);
     }
 
     // um destaque simples: top 1 status
@@ -388,7 +373,7 @@ function MerchantOrdersListContent() {
     }
 
     return {
-      revenue,
+      grossTotalCents,
       topStatus,
       topCount,
     };
@@ -439,13 +424,11 @@ function MerchantOrdersListContent() {
             hint="O que você está vendo agora"
           />
           <MetricCard
-            label="Receita (MVP)"
-            value={loading ? '…' : moneyBRL(summary.revenue)}
-            hint={
-              summary.topCount > 0
-                ? `Maior status: ${summary.topStatus} (${summary.topCount})`
-                : 'Somatório de itens do pedido'
-            }
+            label="Valor bruto dos pedidos"
+            value={loading ? '…' : formatOrderMoneyBRL(summary.grossTotalCents)}
+            hint={!loading && summary.grossTotalCents === null
+              ? 'Total indispon\u00edvel: confira os pedidos'
+              : 'Bruto dos itens conforme os filtros'}
           />
         </section>
 
@@ -590,7 +573,7 @@ function MerchantOrdersListContent() {
         ) : (
           <section className="grid gap-3">
             {sorted.map((o) => {
-              const total = moneyBRL(totalNumber(o));
+              const total = formatOrderMoneyBRL(orderItemsTotalCents(o.items));
 
               return (
                 <article

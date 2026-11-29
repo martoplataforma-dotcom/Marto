@@ -16168,3 +16168,121 @@ Nao antecipar o financeiro operacional completo.
 Proxima etapa oficial: 4 - Equipe e permissoes.
 Financeiro operacional permanece reservado para a etapa 8.
 Integracao real Mercado Livre permanece adiada.
+
+## Checkpoint - Etapa 3 - precisao monetaria na lista de vendas
+
+Data: 2026-11-29.
+Etapa oficial: 3 - Pedido canonico para pedidos externos.
+Contrato relacionado: FIN-01.
+Branch: feat/marto-ops-integration.
+
+Checkpoint anterior:
+bbf69d13354742fe2c6e6c1ce4e941b020e0b255
+
+### Auditoria do contrato monetario da API
+
+Modelo OrderItem:
+- quantity: Int.
+- unitPrice: Decimal(12,2).
+
+Serializacao Prisma:
+- unitPrice serializado como string decimal.
+- quantity serializada como number.
+- Zeros decimais finais podem ser omitidos.
+- Exemplo: Decimal 299.90 serializado como "299.9".
+- 9/9 cenarios de serializacao aprovados.
+- Pedido completo e somatorio simulados aprovados.
+- Utilitario monetario Web compativel com o contrato.
+
+Causa identificada na Web:
+- Parser antigo removia pontos antes da conversao.
+- Separador decimal da API era interpretado incorretamente.
+- Valores desconhecidos podiam ser tratados como zero.
+
+### Implementacao na lista de vendas do lojista
+
+Arquivo:
+- apps/web/app/dash/merchant/orders/page.tsx
+
+Funcoes compartilhadas utilizadas:
+- orderItemsTotalCents
+- sumOrderTotalsCents
+- formatOrderMoneyBRL
+
+Alteracoes:
+- Remocao dos tres helpers monetarios antigos da pagina.
+- Calculo dos totais dos pedidos em centavos.
+- Somatorio exato dos pedidos filtrados.
+- Formatacao monetaria compartilhada.
+- Valores invalidos ou incompletos exibidos como travessao.
+- Colecao filtrada vazia possui somatorio zero.
+- Indicador Receita (MVP) substituido por Valor bruto dos pedidos.
+- Descricao explicita de bruto dos itens conforme os filtros.
+- Preservacao da busca, canais, status e filtros existentes.
+- Nenhuma alteracao na comunicacao com a API.
+
+O indicador representa o bruto dos itens dos pedidos
+filtrados, inclusive pedidos nao pagos ou cancelados.
+Nao representa receita liquida ou dinheiro recebido.
+
+### Validacoes executadas
+
+- 136/136 testes monetarios automatizados permanentes.
+- 14/14 cenarios de integracao da lista executados em memoria.
+- TypeScript do Web aprovado.
+- ESLint da pagina aprovado.
+- Diff e integridade SHA256 aprovados.
+- Validacao visual no navegador aprovada.
+- Comportamento dos filtros confirmado pelo operador.
+
+Conferencia HTTP real de GET /orders/sales:
+- HTTP 200.
+- 24 pedidos recebidos.
+- 24 pedidos validos.
+- 0 pedidos invalidos.
+- 24 linhas de produtos.
+- unitPrice do tipo string.
+- 788900 centavos calculados independentemente com BigInt.
+- Total exibido: R$ 7.889,00.
+- Total calculado: R$ 7.889,00.
+- Divergencia: zero.
+
+Limitacoes:
+- Os pedidos retornados nao apresentaram parte decimal no preco.
+- Precos fracionarios foram validados em testes e simulacoes.
+- Os 14 cenarios da lista nao sao testes persistentes.
+- Nao houve build global neste checkpoint.
+- Detalhe dos pedidos e telas do consumidor ainda pendentes.
+
+### Pendencias identificadas no backend
+
+Pontos para auditoria posterior em orders.service.ts:
+- Linha 427: fallback de preco ausente para "100.00".
+- Linha 438: calculo com Number(unitPrice).
+- Linha 449: total.toFixed(2) utilizado na retencao.
+- Linhas 521-526: calculo que pode ignorar itens invalidos.
+
+Os pontos acima exigem auditoria especifica.
+Nao constituem prova de cobrancas incorretas.
+Nenhuma correcao nesses fluxos foi implementada neste checkpoint.
+
+### Continuidade obrigatoria
+
+Microetapa concluida:
+- Precisao monetaria na lista de vendas do lojista.
+
+Proxima acao:
+- Integrar a fundacao monetaria no detalhe dos pedidos do lojista.
+
+Depois:
+1. Conferir e integrar as telas de pedidos do consumidor.
+2. Auditar calculos monetarios existentes no backend.
+3. Validar regressao global e revisar o encerramento da etapa 3.
+
+Nenhuma alteracao na API, Payments, Wallet ou Prisma.
+Nenhuma migration ou alteracao no banco.
+Nenhuma API externa ativada.
+
+Proxima etapa oficial: 4 - Equipe e permissoes.
+Financeiro operacional completo permanece na etapa 8.
+Integracao real Mercado Livre permanece adiada.
