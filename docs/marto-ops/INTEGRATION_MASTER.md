@@ -15979,3 +15979,103 @@ Nao declara contratos financeiros ja implementados.
 Protecoes anteriores permanecem obrigatorias.
 
 docs/marto-ia/ permanece fora dos checkpoints.
+
+## Checkpoint - Etapa 3 - precisao monetaria e totais dos pedidos
+
+Data: 2026-11-28.
+Etapa oficial: 3 - Pedido canonico para pedidos externos.
+Contrato relacionado: FIN-01.
+Branch: feat/marto-ops-integration.
+
+### Conversao monetaria exata
+
+Checkpoint publicado:
+ce7c6ccdf115c1f31cb2068b31c95cae46dd929d
+
+Arquivos:
+- apps/web/src/lib/money.ts
+- apps/web/tests/money.spec.ts
+
+Contrato:
+- Precos unitarios nao negativos.
+- Centavos inteiros.
+- Formato decimal e pt-BR explicitamente separados.
+- Limite compativel com Decimal(12,2).
+- Entradas invalidas retornam null, nunca zero artificial.
+
+Validacoes executadas:
+- 52/52 testes automatizados.
+- 32/32 casos adversariais.
+- 21002 valores verificados.
+- 63006 conversoes exatas.
+- TypeScript e ESLint aprovados.
+
+### Calculo exato dos totais
+
+Arquivos:
+- apps/web/src/lib/money.ts
+- apps/web/tests/order-totals.spec.ts
+
+Funcoes:
+- orderItemTotalCents
+- orderItemsTotalCents
+- sumOrderTotalsCents
+
+Garantias:
+- Quantidades inteiras positivas e seguras.
+- Multiplicacao e soma em centavos inteiros.
+- Rejeicao de resultados acima de MAX_SAFE_INTEGER.
+- Itens invalidos impedem totais parciais enganosos.
+- Pedido vazio ou incompleto retorna null.
+- Colecao vazia de pedidos possui somatorio zero.
+- Preco realmente igual a zero permanece valido.
+- Linhas repetidas de produtos sao somadas individualmente.
+
+Validacoes executadas:
+- RED: 48 falhas esperadas por funcoes ainda inexistentes.
+- GREEN: 100/100 testes automatizados.
+- 38/38 casos adversariais.
+- 20000 multiplicacoes comparadas com BigInt.
+- 16320 multiplicacoes validas.
+- 3680 multiplicacoes rejeitadas corretamente.
+- 5000 pedidos simulados.
+- 5000 verificacoes com ordem dos itens invertida.
+- 5000 somatorios comparados com BigInt.
+- Pedido simulado com 10000 itens.
+- Somatorio simulado com 100000 pedidos.
+- Preservacao de dados imutaveis.
+- TypeScript e ESLint aprovados.
+- Regressao 100/100 aprovada.
+- Integridade SHA256 e escopo preservados.
+
+Os testes adversariais foram executados em memoria.
+Nao representam testes de integracao com API ou banco.
+
+### Estado e limites
+
+Fundacao monetaria Web validada isoladamente.
+Nenhuma tela utiliza as novas funcoes neste checkpoint.
+A precisao monetaria dos pedidos ainda nao esta concluida.
+Nenhuma alteracao em Payments, Wallet, Prisma ou banco.
+Nenhuma API externa ativada.
+Nao houve build global neste checkpoint.
+
+Os valores representam o bruto dos itens, nao receita
+liquida, saldo, recebimento ou conciliacao financeira.
+
+### Sequencia obrigatoria de continuidade
+
+1. Formatar centavos sem perder precisao na apresentacao.
+2. Confirmar o contrato dos valores recebidos da API.
+3. Integrar na lista de vendas do lojista.
+4. Integrar no detalhe dos pedidos do lojista.
+5. Conferir e integrar nas telas de pedidos do consumidor.
+6. Auditar os calculos monetarios existentes no backend.
+7. Validar regressao e encerrar a etapa 3.
+
+A ordem acima detalha a microetapa monetaria atual.
+Nao substitui a ordem oficial de implantacao.
+
+Proxima etapa oficial: 4 - Equipe e permissoes.
+Financeiro operacional completo permanece na etapa 8.
+Integracao real Mercado Livre permanece adiada.

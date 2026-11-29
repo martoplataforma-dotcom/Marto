@@ -68,3 +68,118 @@ export function parseOrderPriceCents(
 
   return cents;
 }
+
+/**
+ * Calculates the gross item amount using integer cents.
+ * Invalid or incomplete items return null, never a false zero.
+ */
+export function orderItemTotalCents(item: unknown): number | null {
+  if (
+    typeof item !== 'object' ||
+    item === null ||
+    Array.isArray(item)
+  ) {
+    return null;
+  }
+
+  const record = item as Record<string, unknown>;
+
+  if (
+    !Object.prototype.hasOwnProperty.call(record, 'quantity') ||
+    !Object.prototype.hasOwnProperty.call(record, 'unitPrice')
+  ) {
+    return null;
+  }
+
+  const quantity = record.quantity;
+
+  if (
+    typeof quantity !== 'number' ||
+    !Number.isSafeInteger(quantity) ||
+    quantity <= 0
+  ) {
+    return null;
+  }
+
+  const unitPriceCents = parseOrderPriceCents(
+    record.unitPrice,
+    'decimal',
+  );
+
+  if (unitPriceCents === null) {
+    return null;
+  }
+
+  const total = unitPriceCents * quantity;
+
+  if (!Number.isSafeInteger(total) || total < 0) {
+    return null;
+  }
+
+  return total;
+}
+
+/**
+ * Sums non-negative integer cent amounts.
+ * An empty collection has a valid total of zero.
+ * Unknown values prevent an incomplete sum from being returned.
+ */
+export function sumOrderTotalsCents(totals: unknown): number | null {
+  if (!Array.isArray(totals)) {
+    return null;
+  }
+
+  let total = 0;
+
+  for (let index = 0; index < totals.length; index++) {
+    if (!Object.prototype.hasOwnProperty.call(totals, index)) {
+      return null;
+    }
+
+    const value: unknown = totals[index];
+
+    if (
+      typeof value !== 'number' ||
+      !Number.isSafeInteger(value) ||
+      value < 0
+    ) {
+      return null;
+    }
+
+    if (value > Number.MAX_SAFE_INTEGER - total) {
+      return null;
+    }
+
+    total += value;
+  }
+
+  return total;
+}
+
+/**
+ * Calculates the gross product amount of an order.
+ * An empty or incomplete order has no confirmed total.
+ */
+export function orderItemsTotalCents(items: unknown): number | null {
+  if (!Array.isArray(items) || items.length === 0) {
+    return null;
+  }
+
+  const totals: number[] = [];
+
+  for (let index = 0; index < items.length; index++) {
+    if (!Object.prototype.hasOwnProperty.call(items, index)) {
+      return null;
+    }
+
+    const itemTotal = orderItemTotalCents(items[index]);
+
+    if (itemTotal === null) {
+      return null;
+    }
+
+    totals.push(itemTotal);
+  }
+
+  return sumOrderTotalsCents(totals);
+}
