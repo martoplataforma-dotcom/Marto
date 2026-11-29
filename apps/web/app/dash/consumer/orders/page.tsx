@@ -4,6 +4,10 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { fetchJSON, type ApiError } from '../../../../src/lib/api';
+import {
+  orderItemsTotalCents,
+  formatOrderMoneyBRL,
+} from '../../../../src/lib/money';
 
 function getToken() {
   if (typeof window === 'undefined') return null;
@@ -19,8 +23,6 @@ type OrderItem = {
   quantity?: number | null;
   unitPrice?: string | null;
 
-  // se existir num futuro
-  priceCents?: number | null;
 };
 
 type Order = {
@@ -39,8 +41,6 @@ type Order = {
   createdAt?: string | null;
   updatedAt?: string | null;
 
-  // total opcional (se algum endpoint mandar)
-  totalCents?: number | null;
 
   items?: OrderItem[];
 };
@@ -55,16 +55,6 @@ type Shipment = { status?: string | null };
 type ShipmentByOrderResponse =
   | { ok: true; shipment: Shipment | null }
   | { ok: false; message?: string };
-
-function formatMoneyBRLFromCents(cents?: number | null) {
-  const v = Number(cents ?? 0) / 100;
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
-
-function formatMoneyBRLFromNumber(value: number) {
-  const v = Number(value ?? 0);
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
 
 function formatDateTimeBR(value?: string | null) {
   if (!value) return '—';
@@ -156,59 +146,13 @@ function parseTime(value?: string | null) {
   return t;
 }
 
-// converte "500" / "500.00" / "500,00" → número
-function parseBRNumber(raw: unknown): number | null {
-  if (raw === null || raw === undefined) return null;
-  const s = String(raw).trim();
-  if (!s) return null;
-
-  // se vier "500,00" (pt-BR) converte pra ponto
-  const normalized = s.replace(/\./g, '').replace(',', '.'); // remove milhar e troca vírgula por ponto
-  const n = Number(normalized);
-  if (Number.isNaN(n)) return null;
-  return n;
-}
-
-// total preferencial: totalCents → senão soma items (quantity * unitPrice)
 function computeTotal(order: Order): { ok: boolean; label: string } {
-  if (
-    typeof order.totalCents === 'number' &&
-    Number.isFinite(order.totalCents)
-  ) {
-    return { ok: true, label: formatMoneyBRLFromCents(order.totalCents) };
-  }
+  const cents = orderItemsTotalCents(order.items);
 
-  const items = Array.isArray(order.items) ? order.items : null;
-  if (!items || items.length === 0) return { ok: false, label: '—' };
-
-  let sum = 0;
-  let hasAny = false;
-
-  for (const it of items) {
-    const q =
-      typeof it.quantity === 'number'
-        ? it.quantity
-        : typeof it.qty === 'number'
-          ? it.qty
-          : null;
-
-    if (!q || q <= 0) continue;
-
-    if (typeof it.priceCents === 'number' && Number.isFinite(it.priceCents)) {
-      sum += (it.priceCents / 100) * q;
-      hasAny = true;
-      continue;
-    }
-
-    const up = parseBRNumber(it.unitPrice);
-    if (up === null) continue;
-
-    sum += up * q;
-    hasAny = true;
-  }
-
-  if (!hasAny) return { ok: false, label: '—' };
-  return { ok: true, label: formatMoneyBRLFromNumber(sum) };
+  return {
+    ok: cents !== null,
+    label: formatOrderMoneyBRL(cents),
+  };
 }
 
 type RangeKey = 'ALL' | '7D' | '30D' | '90D';
@@ -606,7 +550,7 @@ export default function ConsumerOrdersListPage() {
 
                         <div className="mt-1 flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2">
                           <span className="text-xs font-semibold text-white/70">
-                            Total
+                            Total dos itens
                           </span>
                           <span className="text-sm font-semibold text-white/95">
                             {total}

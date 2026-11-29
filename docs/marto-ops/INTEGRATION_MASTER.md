@@ -16428,3 +16428,175 @@ Nenhuma API externa ativada.
 Proxima etapa oficial: 4 - Equipe e permissoes.
 Financeiro operacional completo permanece na etapa 8.
 Integracao real Mercado Livre permanece adiada.
+
+## Checkpoint - Etapa 3 - precisao monetaria na lista do consumidor
+
+Data: 2026-11-29.
+Etapa oficial: 3 - Pedido canonico para pedidos externos.
+Contrato relacionado: FIN-01.
+Branch: feat/marto-ops-integration.
+
+Checkpoint anterior:
+b5a0ffca7b5326f12bfde193edc1d153a51cc381
+
+### Auditoria do contrato monetario
+
+Endpoint:
+- GET /orders/me.
+
+Contrato canonico:
+- OrderItem.quantity: Int.
+- OrderItem.unitPrice: Decimal(12,2).
+- unitPrice serializado como string decimal.
+- quantity serializada como number.
+
+O endpoint consulta pedidos com items e events.
+O servico anexa os dados resumidos do merchant.
+
+Campos monetarios alternativos anteriormente previstos na Web:
+- Order.totalCents.
+- OrderItem.priceCents.
+- OrderItem.qty.
+
+Esses campos nao fazem parte do modelo monetario canonico
+utilizado pelo endpoint atual.
+
+Riscos identificados:
+- Interpretacao incorreta do separador decimal.
+- Prioridade de campos alternativos sem contrato ativo.
+- Possibilidade de ignorar itens monetariamente invalidos.
+- Possibilidade de apresentar totais parciais como completos.
+- Conversoes desnecessarias entre reais e centavos.
+
+### Implementacao
+
+Arquivo:
+- apps/web/app/dash/consumer/orders/page.tsx
+
+Funcoes compartilhadas utilizadas:
+- orderItemsTotalCents.
+- formatOrderMoneyBRL.
+
+Alteracoes:
+- Remocao dos tres helpers monetarios antigos.
+- Substituicao da implementacao de computeTotal.
+- Calculo exclusivo a partir dos itens canonicos.
+- Remocao de totalCents e priceCents do contrato local.
+- qty preservado apenas na descricao visual existente.
+- Rejeicao de totais parciais.
+- Preservacao do zero monetario legitimo.
+- Valores desconhecidos exibidos como travessao.
+- Indicador Total renomeado para Total dos itens.
+
+O total representa o somatorio bruto dos itens.
+Nao representa necessariamente o valor final pago.
+Frete, descontos, estornos e pagamentos permanecem
+fora desse calculo.
+
+Preservados:
+- Busca e filtros existentes.
+- Identificacao do vendedor.
+- Consulta de status logistico.
+- Navegacao para o detalhe.
+- Layout e comunicacao com a API.
+- Telas do lojista anteriormente publicadas.
+
+### Auditoria da implementacao local
+
+A protecao do repositorio identificou que a pagina
+ja continha uma alteracao local pendente.
+
+Procedimento executado:
+- Diagnostico do estado local e remoto.
+- Conferencia SHA256 dos arquivos protegidos.
+- Reconstrucao da implementacao planejada em memoria.
+- Comparacao integral com a pagina existente.
+- Normalizacao de LF/CRLF apenas durante a comparacao.
+- Confirmacao da preservacao do restante do source.
+- Reaproveitamento da implementacao existente.
+
+Nenhum reset, restore ou clean foi executado.
+Nenhum arquivo de codigo foi regravado pela auditoria.
+
+### Validacoes tecnicas
+
+- 136/136 testes monetarios permanentes aprovados.
+- 20/20 cenarios da lista do consumidor aprovados em memoria.
+- Contrato canonico do Prisma confirmado.
+- Campos alternativos isolados rejeitados.
+- Contrato canonico prevalece sobre campos especulativos.
+- TypeScript de todo o Web aprovado.
+- ESLint da pagina aprovado.
+- Diff, escopo e integridade SHA256 aprovados.
+
+### Validacao visual
+
+Pagina Minhas compras carregada no navegador.
+24 de 24 pedidos apresentados no contador.
+Identificacao do vendedor Store5 preservada.
+Status e informacoes logisticas visiveis.
+Indicador Total dos itens apresentado corretamente.
+Valores dos pedidos visiveis conferidos.
+
+### Conferencia HTTP real
+
+Endpoint:
+- GET /orders/me.
+
+Resultados:
+- HTTP 200.
+- 24 pedidos recebidos.
+- 24 pedidos validos.
+- 0 pedidos invalidos.
+- 24 linhas de produtos.
+- 0 precos com parte decimal.
+- unitPrice do tipo string.
+- 0 pedidos com totalCents.
+- 0 itens com priceCents.
+- 0 itens com qty alternativo.
+- Conferencia independente com BigInt: PASS.
+
+A resposta HTTP confirma a ausencia dos campos
+monetarios alternativos nos pedidos conferidos.
+
+Nenhum pedido foi criado ou alterado para a validacao.
+
+### Limitacoes
+
+- Os pedidos conferidos nao apresentaram precos fracionarios.
+- Precos fracionarios foram validados em testes e simulacoes.
+- Os 20 cenarios de integracao nao sao testes persistentes.
+- A conferencia HTTP validou os 24 pedidos retornados.
+- A comparacao visual abrangeu os pedidos visiveis.
+- Nao houve teste interativo completo dos filtros do consumidor.
+- Nao houve build global neste checkpoint.
+- Detalhe do consumidor ainda pendente.
+
+### Continuidade obrigatoria
+
+Microetapa concluida:
+- Precisao monetaria na lista de pedidos do consumidor.
+
+Proxima acao:
+- Auditar o detalhe dos pedidos do consumidor.
+- Separar valores dos itens, pagamentos e frete.
+- Identificar campos ja expressos em centavos.
+- Reutilizar a fundacao monetaria quando aplicavel.
+- Preservar os contratos financeiros existentes.
+
+Depois:
+1. Integrar e validar o detalhe do consumidor.
+2. Auditar os calculos monetarios existentes no backend.
+3. Executar regressao global.
+4. Revisar os contratos e o encerramento da etapa 3.
+
+Pendencias do backend permanecem registradas
+nos checkpoints anteriores.
+
+Nenhuma alteracao na API, Payments, Wallet ou Prisma.
+Nenhuma migration ou alteracao no banco.
+Nenhuma API externa ativada.
+
+Proxima etapa oficial: 4 - Equipe e permissoes.
+Financeiro operacional completo permanece na etapa 8.
+Integracao real Mercado Livre permanece adiada.
