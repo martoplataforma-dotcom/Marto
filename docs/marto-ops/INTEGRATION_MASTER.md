@@ -16079,3 +16079,92 @@ Nao substitui a ordem oficial de implantacao.
 Proxima etapa oficial: 4 - Equipe e permissoes.
 Financeiro operacional completo permanece na etapa 8.
 Integracao real Mercado Livre permanece adiada.
+
+## Checkpoint - Etapa 3 - formatacao monetaria exata
+
+Data: 2026-11-29.
+Etapa oficial: 3 - Pedido canonico para pedidos externos.
+Contrato relacionado: FIN-01.
+Branch: feat/marto-ops-integration.
+
+Checkpoint anterior:
+2eb653b0c170eb71d76449f0cfc6eee2308becb1
+
+### Implementacao
+
+Arquivos:
+- apps/web/src/lib/money.ts
+- apps/web/tests/money-format.spec.ts
+
+Funcao acrescentada:
+- formatOrderMoneyBRL
+
+Contrato:
+- Entrada em centavos inteiros nao negativos.
+- Limite de Number.MAX_SAFE_INTEGER.
+- Representacao textual exata, sem arredondamento.
+- Separadores brasileiros e duas casas decimais.
+- Valores invalidos ou indisponiveis exibidos como travessao.
+- Zero legitimo exibido como R$ 0,00.
+- Espaco nao separavel entre simbolo monetario e valor.
+- Sem conversao implicita de objetos ou strings.
+
+### Validacoes executadas
+
+- RED: 36 falhas esperadas por funcao inexistente.
+- GREEN: 136/136 testes automatizados.
+- 52 contratos de conversao monetaria.
+- 48 contratos de calculo dos totais.
+- 36 contratos de formatacao.
+- 100001 valores consecutivos verificados.
+- 10001 valores proximos ao limite seguro.
+- 20000 valores distribuidos.
+- 130002 verificacoes de formatacao.
+- Referencia independente utilizando BigInt e Intl.
+- Recuperacao dos centavos a partir do texto formatado.
+- Entradas invalidas e zero preservados.
+- Composicao entre calculo e formatacao aprovada.
+- TypeScript e ESLint aprovados.
+- Implementacao anterior preservada byte a byte.
+- Integridade SHA256 e escopo preservados.
+
+Os testes adversariais foram executados em memoria.
+Nao representam testes de integracao com API ou banco.
+
+### Fundacao monetaria Web
+
+Funcoes compartilhadas disponiveis:
+- parseOrderPriceCents
+- orderItemTotalCents
+- orderItemsTotalCents
+- sumOrderTotalsCents
+- formatOrderMoneyBRL
+
+Fundacao validada isoladamente.
+Nenhuma tela utiliza as novas funcoes neste checkpoint.
+Nao houve build global neste checkpoint.
+Nenhuma alteracao em Payments, Wallet, Prisma ou banco.
+Nenhuma dependencia instalada.
+Nenhuma API externa ativada.
+
+### Continuidade obrigatoria
+
+Microetapa de fundacao monetaria Web concluida.
+A precisao monetaria dos pedidos ainda nao esta concluida.
+
+Proxima acao:
+- Confirmar contrato de serializacao monetaria da API.
+
+Depois:
+1. Integrar na lista de vendas do lojista.
+2. Integrar no detalhe dos pedidos do lojista.
+3. Conferir as telas de pedidos do consumidor.
+4. Auditar os calculos existentes no backend.
+5. Validar regressao e encerrar a etapa 3.
+
+Nao criar outra fundacao monetaria paralela.
+Nao antecipar o financeiro operacional completo.
+
+Proxima etapa oficial: 4 - Equipe e permissoes.
+Financeiro operacional permanece reservado para a etapa 8.
+Integracao real Mercado Livre permanece adiada.

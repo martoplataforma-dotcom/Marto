@@ -183,3 +183,30 @@ export function orderItemsTotalCents(items: unknown): number | null {
 
   return sumOrderTotalsCents(totals);
 }
+
+/**
+ * Formats non-negative integer cents as Brazilian reais.
+ * String-based formatting preserves every cent without rounding.
+ * Unknown or invalid amounts are displayed as an em dash.
+ */
+export function formatOrderMoneyBRL(cents: unknown): string {
+  if (
+    typeof cents !== 'number' ||
+    !Number.isSafeInteger(cents) ||
+    cents < 0
+  ) {
+    return '\u2014';
+  }
+
+  const digits = String(cents).padStart(3, '0');
+
+  const whole = digits.slice(0, -2);
+  const fraction = digits.slice(-2);
+
+  const grouped = whole.replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    '.',
+  );
+
+  return `R$\u00a0${grouped},${fraction}`;
+}
