@@ -16600,3 +16600,199 @@ Nenhuma API externa ativada.
 Proxima etapa oficial: 4 - Equipe e permissoes.
 Financeiro operacional completo permanece na etapa 8.
 Integracao real Mercado Livre permanece adiada.
+
+## Checkpoint - Etapa 3 - precisao monetaria no detalhe do consumidor
+
+Data: 2026-11-29.
+Etapa oficial: 3 - Pedido canonico para pedidos externos.
+Contrato relacionado: FIN-01.
+Branch: feat/marto-ops-integration.
+
+Checkpoint anterior:
+cbfb269216e474c1a97c9568587aca46a21981d7
+
+### Implementacao
+
+Arquivo:
+- apps/web/app/dash/consumer/orders/[id]/page.tsx
+
+Funcoes compartilhadas:
+- parseOrderPriceCents.
+- orderItemTotalCents.
+- orderItemsTotalCents.
+- formatOrderMoneyBRL.
+
+Alteracoes:
+- Remocao dos dois helpers monetarios antigos.
+- Cinco expressoes monetarias corrigidas.
+- Preco unitario interpretado no formato decimal da API.
+- Subtotais calculados em centavos.
+- Total dos itens compartilhado entre os dois resumos.
+- Valores invalidos nao convertidos silenciosamente em zero.
+- Totais parciais rejeitados.
+- Zero monetario legitimo preservado.
+- Resumo da cobranca renomeado para Resumo dos itens.
+- Indicadores monetarios identificados como Total dos itens.
+
+O valor apresentado corresponde ao bruto dos itens.
+Nao representa necessariamente o valor final cobrado.
+
+### Preservacao operacional
+
+A primeira tentativa foi interrompida por uma verificacao
+estrutural excessivamente abrangente, antes da gravacao.
+
+A verificacao foi corrigida para permitir somente as
+onze edicoes monetarias autorizadas.
+
+Protecoes executadas:
+- Reconstrucao integral do source original.
+- Comparacao das funcoes operacionais internas.
+- Preservacao das requisicoes HTTP.
+- Preservacao dos atributos e eventos JSX.
+- Preservacao dos fluxos existentes de pagamentos.
+- Preservacao dos fluxos de servicos, entregas e avaliacoes.
+
+Nenhuma operacao financeira foi executada.
+
+### Validacoes tecnicas
+
+- 136/136 testes monetarios permanentes aprovados.
+- 22/22 cenarios do detalhe aprovados em memoria.
+- Consistencia com a lista publicada confirmada.
+- TypeScript de todo o Web aprovado.
+- ESLint: zero erros e tres avisos.
+- Diff, escopo e integridade SHA256 aprovados.
+
+Avisos ESLint:
+- PAY_MODE: variavel nao utilizada.
+- isPaidStatus: funcao nao utilizada.
+- postMockPayment: funcao nao utilizada.
+
+Essas referencias foram preservadas para auditoria
+posterior do fluxo de pagamentos.
+
+### Conferencia HTTP real
+
+Endpoints:
+- GET /orders/:orderId.
+- GET /orders/me.
+
+Resultados:
+- HTTP detalhe: 200.
+- HTTP lista: 200.
+- Uma linha de produto.
+- Uma unidade.
+- Preco unitario: R$ 100,00.
+- Subtotal: R$ 100,00.
+- Total detalhe: R$ 100,00.
+- Total lista: R$ 100,00.
+- Correspondencia dos produtos: PASS.
+- Correspondencia das quantidades: PASS.
+- Divergencia em centavos: zero.
+- Conferencia independente com BigInt: PASS.
+
+### Validacao visual
+
+Aprovada mediante imagens enviadas pelo operador.
+
+- Total dos itens no detalhe: R$ 100,00.
+- Preco unitario: R$ 100,00.
+- Subtotal: R$ 100,00.
+- Resumo dos itens no Marto Pay: R$ 100,00.
+- Consistencia com a lista do consumidor.
+- Divergencia monetaria visual: zero.
+- Historico, servicos, avaliacoes e pagamento presentes.
+
+Nenhum pagamento foi confirmado.
+
+### Consolidacao da fundacao monetaria Web
+
+Quatro telas integradas:
+- Lista do lojista: 14/14 cenarios.
+- Detalhe do lojista: 18/18 cenarios.
+- Lista do consumidor: 20/20 cenarios.
+- Detalhe do consumidor: 22/22 cenarios.
+
+Total: 74 cenarios especificos executados em memoria.
+Fundacao compartilhada: 136 testes permanentes.
+
+### Pendencia visual identificada pelo operador
+
+A pagina do detalhe do consumidor apresenta:
+- Coluna principal excessivamente estreita.
+- Quebra excessiva dos textos.
+- Historico ocupando grande area com pouco conteudo.
+- Sete solicitacoes de servico no pedido conferido.
+- Solicitacoes canceladas ocupando espaco excessivo.
+- Formularios de avaliacao alongando a pagina.
+- Pagamento pendente distante do resumo da compra.
+- Identificadores tecnicos com baixa legibilidade.
+- Status apresentados em portugues e ingles.
+- Servicos complementares distribuidos em varias secoes.
+
+A reorganizacao visual foi aprovada como microetapa
+separada pelo operador.
+
+Objetivos da reorganizacao:
+- Resumo da compra compacto e prioritario.
+- Pagamento pendente facilmente acessivel.
+- Produtos com identificacao e valores legiveis.
+- Melhor aproveitamento da largura disponivel.
+- Navegacao organizada por contexto.
+- Entrega e rastreamento facilmente localizaveis.
+- Servicos vinculados e profissionais organizados.
+- Historico de solicitacoes canceladas acessivel.
+- Avaliacoes preservadas.
+- Adaptacao para desktop e dispositivos moveis.
+
+Proposta inicial de navegacao:
+- Resumo.
+- Entrega.
+- Servicos.
+- Historico.
+
+A proposta ainda exige auditoria da estrutura existente.
+Nenhuma alteracao visual adicional foi implementada
+neste checkpoint.
+
+Nao excluir registros para reduzir a altura da pagina.
+Nao remover funcionalidades existentes.
+Nao alterar regras de pagamento durante a reorganizacao.
+Nao limitar o ecossistema de profissionais a montagem.
+
+### Limitacoes
+
+- O pedido conferido nao possuia preco fracionario.
+- Precos fracionarios foram validados em testes e simulacoes.
+- Os 74 cenarios especificos nao sao testes persistentes.
+- Tres avisos ESLint permanecem registrados.
+- Nao houve build global neste checkpoint.
+- Validacao funcional de pagamentos ainda pendente.
+- Precisao da cobranca efetiva depende da auditoria do backend.
+- Testes interativos completos dos filtros do consumidor
+  permanecem pendentes.
+
+### Continuidade obrigatoria
+
+Microetapa concluida:
+- Precisao monetaria nas quatro telas de pedidos.
+
+Proxima acao:
+- Auditoria estrutural e visual do detalhe do consumidor.
+- Reorganizacao controlada da interface existente.
+
+Depois:
+1. Validar e publicar a reorganizacao visual.
+2. Auditar os calculos monetarios do backend.
+3. Corrigir os riscos confirmados.
+4. Executar regressao global.
+5. Revisar os contratos e o encerramento da etapa 3.
+
+Nenhuma alteracao na API, Payments, Wallet ou Prisma.
+Nenhuma migration ou alteracao no banco.
+Nenhuma API externa ativada.
+
+Proxima etapa oficial: 4 - Equipe e permissoes.
+Financeiro operacional completo permanece na etapa 8.
+Integracao real Mercado Livre permanece adiada.

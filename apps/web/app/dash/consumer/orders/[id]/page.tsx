@@ -4,6 +4,12 @@
 import Link from 'next/link';
 import { use, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { fetchJSON, type ApiError } from '../../../../../src/lib/api';
+import {
+  parseOrderPriceCents,
+  orderItemTotalCents,
+  orderItemsTotalCents,
+  formatOrderMoneyBRL,
+} from '../../../../../src/lib/money';
 
 function getToken() {
   if (typeof window === 'undefined') return null;
@@ -401,27 +407,6 @@ function isPaidStatus(s: unknown): boolean {
 function needsPaymentGate(s: unknown): boolean {
   const st = normStatus(s);
   return st === 'CREATED' || st === 'PENDING_PAYMENT';
-}
-
-function parseBRNumber(raw: unknown): number | null {
-  if (raw === null || raw === undefined) return null;
-  const s = String(raw).trim();
-  if (!s) return null;
-  const normalized = s.replace(/\./g, '').replace(',', '.');
-  const n = Number(normalized);
-  if (Number.isNaN(n)) return null;
-  return n;
-}
-
-function totalLabel(order: Order) {
-  const items = Array.isArray(order.items) ? order.items : [];
-  let sum = 0;
-  for (const it of items) {
-    const q = Number(it.quantity ?? 0);
-    const up = parseBRNumber(it.unitPrice) ?? 0;
-    sum += q * up;
-  }
-  return sum.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
 type ApiFailShape = { ok: false; message?: string };
@@ -1411,6 +1396,8 @@ export default function ConsumerOrderDetailsPage({
     }
   }
 
+  const itemsTotalLabel = formatOrderMoneyBRL(orderItemsTotalCents(order?.items));
+
   const canPost = String(order?.status ?? '').toUpperCase() === 'COMPLETED';
 
   // ✅ (NOVO) nextUrl para post
@@ -1557,9 +1544,9 @@ export default function ConsumerOrderDetailsPage({
                 </div>
 
                 <div className="flex items-center justify-between text-white/80">
-                  <span className="text-white/70">Total do pedido</span>
+                  <span className="text-white/70">Total dos itens</span>
                   <span className="text-base font-semibold text-white">
-                    {totalLabel(order)}
+                    {itemsTotalLabel}
                   </span>
                 </div>
               </div>
@@ -1630,20 +1617,9 @@ export default function ConsumerOrderDetailsPage({
                                     {/* ✅ Subtotal (mais “produto”) */}
                                     <div className="mt-1 text-xs text-white/65">
                                       {it.quantity} ×{' '}
-                                      {Number(
-                                        parseBRNumber(it.unitPrice) ?? 0,
-                                      ).toLocaleString('pt-BR', {
-                                        style: 'currency',
-                                        currency: 'BRL',
-                                      })}{' '}
+                                      {formatOrderMoneyBRL(parseOrderPriceCents(it.unitPrice, 'decimal'))}{' '}
                                       ={' '}
-                                      {(
-                                        (Number(it.quantity ?? 0) || 0) *
-                                        (parseBRNumber(it.unitPrice) ?? 0)
-                                      ).toLocaleString('pt-BR', {
-                                        style: 'currency',
-                                        currency: 'BRL',
-                                      })}
+                                      {formatOrderMoneyBRL(orderItemTotalCents(it))}
                                     </div>
                                   </div>
                                 </div>
@@ -1670,13 +1646,7 @@ export default function ConsumerOrderDetailsPage({
                         </div>
 
                         <div className="shrink-0 text-sm font-semibold text-white/85">
-                          {(
-                            (Number(it.quantity ?? 0) || 0) *
-                            (parseBRNumber(it.unitPrice) ?? 0)
-                          ).toLocaleString('pt-BR', {
-                            style: 'currency',
-                            currency: 'BRL',
-                          })}
+                          {formatOrderMoneyBRL(orderItemTotalCents(it))}
                         </div>
                       </div>
                     ))}
@@ -2159,7 +2129,7 @@ export default function ConsumerOrderDetailsPage({
                   <div className="mt-3 rounded-xl border border-white/15 bg-black/40 p-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="text-xs font-semibold text-white/85">
-                        Resumo da cobrança
+                        Resumo dos itens
                       </div>
                       <div className="text-xs font-semibold text-white/70">
                         Marto Pay
@@ -2175,9 +2145,9 @@ export default function ConsumerOrderDetailsPage({
                       </div>
 
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-white/70">Total</span>
+                        <span className="text-white/70">Total dos itens</span>
                         <span className="font-semibold text-white/95">
-                          {order ? totalLabel(order) : '—'}
+                          {itemsTotalLabel}
                         </span>
                       </div>
 
