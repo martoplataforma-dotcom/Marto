@@ -182,6 +182,61 @@ type OrderServiceRequest = {
   } | null;
 };
 
+function serviceReviewBlockReason(
+  request: OrderServiceRequest,
+  order: Order | null,
+): string | null {
+  if (request.serviceReview) {
+    return 'Esta solicitação já foi avaliada.';
+  }
+
+  if (request.status !== 'COMPLETED') {
+    return 'A avaliação estará disponível após a conclusão do serviço.';
+  }
+
+  if (
+    typeof request.providerId !== 'string' ||
+    !request.providerId.trim()
+  ) {
+    return 'Esta solicitação não possui prestador vinculado.';
+  }
+
+  if (
+    !order ||
+    !order.userId ||
+    request.orderId !== order.id ||
+    request.userId !== order.userId
+  ) {
+    return 'Não foi possível confirmar o vínculo desta solicitação com a compra.';
+  }
+
+  return null;
+}
+
+function getServiceReviewErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+
+  if (typeof error === 'object' && error !== null) {
+    const apiError = error as Partial<ApiError>;
+
+    if (
+      typeof apiError.status === 'number' &&
+      (
+        apiError.status === 0 ||
+        (apiError.status >= 400 && apiError.status < 500)
+      ) &&
+      typeof apiError.message === 'string' &&
+      apiError.message.trim()
+    ) {
+      return apiError.message;
+    }
+  }
+
+  return 'Erro ao enviar avaliação.';
+}
+
 type OrderServiceRequestsResponse = {
   ok: true;
   orderId: string;
@@ -634,6 +689,27 @@ export default function ConsumerOrderDetailsPage({
   const { id } = use(params);
   const orderId = String(id ?? '');
 
+  const [viewSelection, setViewSelection] = useState<{
+    orderId: string;
+    view: 'summary' | 'delivery' | 'services' | 'history';
+  } | null>(null);
+  const activeView = viewSelection?.orderId === orderId
+    ? viewSelection.view : 'summary';
+  const views = [
+    { id: 'summary', label: 'Resumo' },
+    { id: 'delivery', label: 'Entrega' },
+    { id: 'services', label: 'Serviços' },
+    { id: 'history', label: 'Histórico' },
+  ] as const;
+  function serviceRequestStatusLabel(value: string) {
+    switch (value) {
+      case 'CANCELLED': return 'Cancelado';
+      case 'COMPLETED': return 'Concluído';
+      case 'IN_PROGRESS': return 'Em andamento';
+      case 'ASSIGNED': return 'Atribuído';
+      default: return value;
+    }
+  }
   const [loading, setLoading] = useState(true);
   const [order, setOrder] = useState<Order | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -992,6 +1068,11 @@ export default function ConsumerOrderDetailsPage({
       setReviewError(null);
       setReviewSubmittingKey(serviceRequest.id);
 
+      const blockedReason = serviceReviewBlockReason(serviceRequest, order);
+      if (blockedReason !== null) {
+        throw new Error(blockedReason);
+      }
+
       const token = getToken();
       if (!token) throw new Error('Sem token. Faça login novamente.');
 
@@ -1040,7 +1121,7 @@ export default function ConsumerOrderDetailsPage({
 
       setToast('✅ Avaliação enviada com sucesso.');
     } catch (e) {
-      setReviewError(e instanceof Error ? e.message : 'Erro ao enviar avaliação.');
+      setReviewError(getServiceReviewErrorMessage(e));
     } finally {
       setReviewSubmittingKey(null);
     }
@@ -1410,7 +1491,7 @@ export default function ConsumerOrderDetailsPage({
     <main className="min-h-screen bg-neutral-950 text-white">
       <div className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(900px_520px_at_20%_10%,rgba(255,255,255,0.06),transparent_55%),radial-gradient(900px_520px_at_80%_0%,rgba(255,255,255,0.04),transparent_60%),linear-gradient(to_bottom,rgba(0,0,0,0.0),rgba(0,0,0,0.55))]" />
 
-      <div className="mx-auto max-w-5xl p-6">
+      <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
         <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold text-white">Compra</h1>
@@ -1472,10 +1553,9 @@ export default function ConsumerOrderDetailsPage({
             Pedido não encontrado.
           </div>
         ) : (
-          <section className="grid gap-4 lg:grid-cols-3">
-            {/* Card resumo + ações buyer */}
-            <div className="rounded-2xl border border-white/15 bg-neutral-950/75 p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur lg:col-span-1">
-              <div className="flex items-start justify-between gap-3">
+          <section className="grid min-w-0 gap-4">
+            <div className="rounded-2xl border border-white/15 bg-neutral-950/75 p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur min-w-0">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center justify-between gap-3">
                     <div className="text-sm text-white/75">ID</div>
@@ -1516,15 +1596,15 @@ export default function ConsumerOrderDetailsPage({
                 </span>
               </div>
 
-              <div className="mt-4 grid gap-2 text-sm">
-                <div className="flex items-center justify-between text-white/80">
+              <div className="mt-4 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-white/80">
                   <span className="text-white/70">Cidade/UF</span>
                   <span className="text-white/95">
                     {(order.city ?? '—') + ' / ' + (order.state ?? '—')}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-white/80">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-white/80">
                   <span className="text-white/70">Loja</span>
                   <span className="break-all text-white/95">
                     {order.merchant?.tradeName
@@ -1533,26 +1613,39 @@ export default function ConsumerOrderDetailsPage({
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-white/80">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-white/80">
                   <span className="text-white/70">Criado</span>
                   <span className="text-white/95">{fmt(order.createdAt)}</span>
                 </div>
 
-                <div className="flex items-center justify-between text-white/80">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-white/80">
                   <span className="text-white/70">Atualizado</span>
                   <span className="text-white/95">{fmt(order.updatedAt)}</span>
                 </div>
 
-                <div className="flex items-center justify-between text-white/80">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-white/80">
                   <span className="text-white/70">Total dos itens</span>
                   <span className="text-base font-semibold text-white">
                     {itemsTotalLabel}
                   </span>
                 </div>
               </div>
-
+            </div>
+            <nav aria-label="Seções da compra" className="flex flex-wrap gap-2 rounded-2xl border border-white/15 bg-neutral-950 p-2">
+              {views.map((view) => (
+                <button key={view.id} type="button"
+                  aria-pressed={activeView === view.id}
+                  aria-controls={`purchase-panel-${view.id}`}
+                  onClick={() => setViewSelection({ orderId, view: view.id })}
+                  className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${activeView === view.id ? 'bg-white text-black' : 'text-white/75 hover:bg-white/10'}`}>
+                  {view.label}{view.id === 'services' && !orderServiceRequestsLoading && orderServiceRequests.length > 0 ? ` (${orderServiceRequests.length})` : ''}
+                </button>
+              ))}
+            </nav>
+            <div id="purchase-panel-summary" hidden={activeView !== 'summary'} className="min-w-0">
+              <div className="grid items-start gap-4 xl:grid-cols-2">
               {/* Itens */}
-              <div className="mt-4 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
+              <div className="rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
                 <div className="text-xs font-semibold text-white/85">Itens</div>
 
                 {order.items?.length ? (
@@ -1560,10 +1653,10 @@ export default function ConsumerOrderDetailsPage({
                     {order.items.map((it) => (
                       <div
                         key={it.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm"
+                        className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-sm sm:flex-row sm:items-start sm:justify-between"
                       >
-                        <div className="min-w-0">
-                          <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-start gap-3">
                             {(() => {
                               const p = productsById[String(it.productId)];
                               const title = p?.title?.trim() || null;
@@ -1571,7 +1664,7 @@ export default function ConsumerOrderDetailsPage({
                               const img = toAbsoluteUrl(coverFromImages(p?.images));
 
                               return (
-                                <div className="flex items-start gap-3">
+                                <div className="flex min-w-0 flex-1 items-start gap-3">
                                   {img ? (
                                     <div className="shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/5">
                                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1601,7 +1694,7 @@ export default function ConsumerOrderDetailsPage({
                                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/65">
                                       <span>
                                         ID:{' '}
-                                        <span className="font-mono text-white/80">
+                                        <span className="break-all font-mono text-white/80">
                                           {it.productId}
                                         </span>
                                       </span>
@@ -1645,7 +1738,7 @@ export default function ConsumerOrderDetailsPage({
                           </div>
                         </div>
 
-                        <div className="shrink-0 text-sm font-semibold text-white/85">
+                        <div className="shrink-0 self-end text-sm font-semibold text-white/85 sm:self-auto">
                           {formatOrderMoneyBRL(orderItemTotalCents(it))}
                         </div>
                       </div>
@@ -1655,464 +1748,9 @@ export default function ConsumerOrderDetailsPage({
                   <div className="mt-2 text-sm text-white/70">Sem itens.</div>
                 )}
               </div>
-
-              {order.serviceOfferSummary?.hasServiceOptions ? (
-                <div className="mt-4 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-semibold text-white/85">
-                        Profissionais para este pedido
-                      </div>
-                      <div className="mt-1 text-sm text-white/70">
-                        O Marto encontrou prestadores compatíveis com os serviços
-                        detectados nesta compra.
-                      </div>
-                    </div>
-
-                    <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/75">
-                      Pós-compra
-                    </span>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {order.serviceOfferSummary.serviceTypes.map((serviceType) => (
-                      <span
-                        key={serviceType}
-                        className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/85"
-                      >
-                        {serviceTypeLabel(serviceType)}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void loadProviderOptions()}
-                      disabled={providerOptionsLoading}
-                      className="rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {providerOptionsLoading
-                        ? 'Carregando profissionais…'
-                        : 'Ver profissionais para este pedido'}
-                    </button>
-
-                    {providerOptionsOpen ? (
-                      <button
-                        type="button"
-                        onClick={() => setProviderOptionsOpen(false)}
-                        className="rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-sm font-medium text-white/80 hover:bg-white/10"
-                      >
-                        Ocultar
-                      </button>
-                    ) : null}
-                  </div>
-
-                  {providerOptionsError ? (
-                    <div className="mt-3 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100">
-                      {providerOptionsError}
-                    </div>
-                  ) : null}
-
-                  {providerOptionsOpen ? (
-                    <div className="mt-4">
-                      <div className="text-xs font-semibold text-white/70">
-                        Compatibilidade atual
-                      </div>
-
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {providerOptionServiceTypes.map((serviceType) => (
-                          <span
-                            key={`provider-match:${serviceType}`}
-                            className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/70"
-                          >
-                            {serviceTypeLabel(serviceType)}
-                          </span>
-                        ))}
-                      </div>
-
-                      {serviceRequestError ? (
-                        <div className="mt-3 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100">
-                          {serviceRequestError}
-                        </div>
-                      ) : null}
-
-                      {providerOptionsLoading ? (
-                        <div className="mt-3 rounded-xl border border-white/15 bg-white/5 p-3 text-sm text-white/75">
-                          Buscando profissionais compatíveis…
-                        </div>
-                      ) : providerOptions.length === 0 ? (
-                        <div className="mt-3 rounded-xl border border-white/15 bg-white/5 p-3 text-sm text-white/75">
-                          Nenhum profissional compatível encontrado por enquanto.
-                        </div>
-                      ) : (
-                        <div className="mt-3 grid gap-3">
-                          {providerOptions.map((provider) => {
-                            const displayName =
-                              provider.profile?.displayName?.trim() ||
-                              provider.profile?.handle?.trim() ||
-                              `Prestador ${provider.id.slice(0, 8)}…`;
-                            const matchedCount = Array.isArray(
-                              provider.matchedServiceTypes,
-                            )
-                              ? provider.matchedServiceTypes.length
-                              : 0;
-
-                            const hasReviews =
-                              (provider.reputation?.reviewCount ?? 0) > 0;
-                            const hasHighReputation =
-                              hasReviews &&
-                              (provider.reputation?.averageRating ?? 0) >= 4.5;
-
-                            return (
-                              <div
-                                key={provider.id}
-                                className="rounded-xl border border-white/10 bg-white/5 p-3"
-                              >
-                                <div className="flex items-start justify-between gap-3">
-                                  <div className="min-w-0">
-                                    <div className="text-sm font-semibold text-white/90">
-                                      {displayName}
-                                    </div>
-
-                                    <div className="mt-1 text-xs text-white/60">
-                                      {provider.city
-                                        ? `${provider.city}`
-                                        : 'Cidade não definida'}
-                                      {provider.cepPrefix
-                                        ? ` • CEP base ${provider.cepPrefix}`
-                                        : ''}
-                                    </div>
-
-                                    <div className="mt-1 text-xs text-white/60">
-                                      {provider.reputation?.reviewCount
-                                        ? `Nota média ${
-                                            provider.reputation.averageRating ?? '-'
-                                          } • ${provider.reputation.reviewCount} avaliação(ões)`
-                                        : 'Ainda sem avaliações'}
-                                    </div>
-
-                                    <div className="mt-2 flex flex-wrap gap-2">
-                                      {matchedCount > 0 ? (
-                                        <span className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/70">
-                                          Cobre {matchedCount} serviço
-                                          {matchedCount > 1 ? 's' : ''} deste
-                                          pedido
-                                        </span>
-                                      ) : null}
-
-                                      {matchedCount >= 2 ? (
-                                        <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
-                                          Melhor match
-                                        </span>
-                                      ) : null}
-
-                                      {hasHighReputation ? (
-                                        <span className="rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-200">
-                                          Alta reputação
-                                        </span>
-                                      ) : !hasReviews ? (
-                                        <span className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/60">
-                                          Novo no Marto
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                  </div>
-
-                                  <span className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/70">
-                                    {provider.kind ?? 'GENERIC'}
-                                  </span>
-                                </div>
-
-                                <div className="mt-3 flex flex-wrap gap-2">
-                                  {provider.specialties.map((specialty) => (
-                                    <span
-                                      key={`${provider.id}:${specialty}`}
-                                      className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/70"
-                                    >
-                                      {serviceTypeLabel(specialty)}
-                                    </span>
-                                  ))}
-                                </div>
-
-                                <div className="mt-3 flex flex-wrap gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void requestServiceWithProvider(provider)
-                                    }
-                                    disabled={serviceRequestLoadingKey === provider.id}
-                                    className="rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-60"
-                                  >
-                                    {serviceRequestLoadingKey === provider.id
-                                      ? 'Solicitando…'
-                                      : 'Solicitar serviço com este profissional'}
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {orderServiceRequestsError ? (
-                <div className="mt-4 rounded-2xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100">
-                  {orderServiceRequestsError}
-                </div>
-              ) : null}
-
-              {reviewError ? (
-                <div className="mt-4 rounded-2xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100">
-                  {reviewError}
-                </div>
-              ) : null}
-
-              <div className="mt-4 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-semibold text-white/85">
-                      Serviços deste pedido
-                    </div>
-                    <div className="mt-1 text-sm text-white/70">
-                      Acompanhe as solicitações de serviço e avalie quando forem
-                      concluídas.
-                    </div>
-                  </div>
-
-                  <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/75">
-                    {orderServiceRequestsLoading
-                      ? 'Carregando…'
-                      : `${orderServiceRequests.length} solicitações`}
-                  </span>
-                </div>
-
-                {orderServiceRequestsLoading ? (
-                  <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/75">
-                    Carregando solicitações de serviço…
-                  </div>
-                ) : orderServiceRequests.length === 0 ? (
-                  <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/75">
-                    Este pedido ainda não possui solicitações de serviço.
-                  </div>
-                ) : (
-                  <div className="mt-4 grid gap-3">
-                    {orderServiceRequests.map((request) => {
-                      const providerName =
-                        request.provider?.profile?.displayName?.trim() ||
-                        request.provider?.profile?.handle?.trim() ||
-                        'Prestador selecionado';
-
-                      const selectedRating = reviewRatings[request.id] ?? 0;
-                      const selectedComment = reviewComments[request.id] ?? '';
-
-                      return (
-                        <div
-                          key={request.id}
-                          className="rounded-xl border border-white/10 bg-white/5 p-4"
-                        >
-                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                            <div className="min-w-0">
-                              <div className="text-sm font-semibold text-white/90">
-                                {request.title}
-                              </div>
-
-                              <div className="mt-1 text-xs text-white/60">
-                                {serviceTypeLabel(request.serviceType)} •{' '}
-                                {request.status}
-                              </div>
-
-                              {request.provider ? (
-                                <div className="mt-1 text-xs text-white/60">
-                                  Prestador: {providerName}
-                                </div>
-                              ) : null}
-
-                              {request.linkedProductId ? (
-                                <div className="mt-1 text-xs text-white/55">
-                                  Produto vinculado:{' '}
-                                  {request.linkedProductId.slice(0, 8)}…
-                                </div>
-                              ) : null}
-
-                              {request.notes ? (
-                                <p className="mt-2 text-sm text-white/70">
-                                  {request.notes}
-                                </p>
-                              ) : null}
-                            </div>
-
-                            <span
-                              className={[
-                                'rounded-full border px-3 py-1 text-xs font-semibold',
-                                request.status === 'COMPLETED'
-                                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
-                                  : request.status === 'IN_PROGRESS'
-                                    ? 'border-indigo-500/30 bg-indigo-500/10 text-indigo-200'
-                                    : request.status === 'ASSIGNED'
-                                      ? 'border-sky-500/30 bg-sky-500/10 text-sky-200'
-                                      : request.status === 'CANCELLED'
-                                        ? 'border-red-500/30 bg-red-500/10 text-red-200'
-                                        : 'border-white/10 bg-white/5 text-white/70',
-                              ].join(' ')}
-                            >
-                              {request.status}
-                            </span>
-                          </div>
-
-                          {request.serviceReview ? (
-                            <div className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3">
-                              <div className="text-sm font-semibold text-emerald-200">
-                                Serviço avaliado
-                              </div>
-                              <div className="mt-1 text-sm text-emerald-100">
-                                Nota: {request.serviceReview.rating}/5
-                              </div>
-                              {request.serviceReview.comment ? (
-                                <div className="mt-1 text-sm text-emerald-100/90">
-                                  {request.serviceReview.comment}
-                                </div>
-                              ) : null}
-                            </div>
-                          ) : request.status === 'COMPLETED' ? (
-                            <div className="mt-4 rounded-xl border border-white/10 bg-black/30 p-3">
-                              <div className="text-sm font-semibold text-white/85">
-                                Avaliar serviço
-                              </div>
-                              <div className="mt-1 text-sm text-white/65">
-                                Conte ao Marto como foi esse atendimento.
-                              </div>
-
-                              <div className="mt-3 flex flex-wrap gap-2">
-                                {[1, 2, 3, 4, 5].map((rating) => (
-                                  <button
-                                    key={`${request.id}:${rating}`}
-                                    type="button"
-                                    onClick={() =>
-                                      setReviewRatings((prev) => ({
-                                        ...prev,
-                                        [request.id]: rating,
-                                      }))
-                                    }
-                                    className={[
-                                      'rounded-full border px-3 py-1 text-xs font-semibold transition',
-                                      selectedRating === rating
-                                        ? 'border-white bg-white text-black'
-                                        : 'border-white/10 bg-white/5 text-white hover:bg-white/10',
-                                    ].join(' ')}
-                                  >
-                                    {rating}
-                                  </button>
-                                ))}
-                              </div>
-
-                              <div className="mt-3">
-                                <textarea
-                                  value={selectedComment}
-                                  onChange={(e) =>
-                                    setReviewComments((prev) => ({
-                                      ...prev,
-                                      [request.id]: e.target.value,
-                                    }))
-                                  }
-                                  placeholder="Comentário opcional sobre o serviço…"
-                                  className="min-h-[88px] w-full rounded-2xl border border-white/15 bg-black/30 px-4 py-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-white/30"
-                                />
-                              </div>
-
-                              <div className="mt-3">
-                                <button
-                                  type="button"
-                                  onClick={() => void submitServiceReview(request)}
-                                  disabled={reviewSubmittingKey === request.id}
-                                  className="rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15 disabled:opacity-60"
-                                >
-                                  {reviewSubmittingKey === request.id
-                                    ? 'Enviando avaliação…'
-                                    : 'Enviar avaliação'}
-                                </button>
-                              </div>
-                            </div>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {order.serviceOfferSummary?.hasServiceOptions ? (
-                <div className="mt-4 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-xs font-semibold text-white/85">
-                        Serviços disponíveis para este pedido
-                      </div>
-                      <div className="mt-1 text-sm text-white/70">
-                        Este pedido pode receber serviços complementares na sua região.
-                      </div>
-                    </div>
-
-                    <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/75">
-                      Pós-compra
-                    </span>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {order.serviceOfferSummary.serviceTypes.map((serviceType) => (
-                      <span
-                        key={serviceType}
-                        className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/85"
-                      >
-                        {serviceTypeLabel(serviceType)}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="mt-4 grid gap-2">
-                    {order.serviceOfferSummary.items.map((entry) => {
-                      const product = productsById[String(entry.productId)];
-                      const title =
-                        product?.title?.trim() || `Produto ${String(entry.productId).slice(0, 8)}…`;
-
-                      return (
-                        <div
-                          key={entry.productId}
-                          className="rounded-xl border border-white/10 bg-white/5 p-3"
-                        >
-                          <div className="text-sm font-semibold text-white/90">{title}</div>
-
-                          <div className="mt-1 text-xs text-white/60">
-                            Quantidade: {entry.quantity}
-                          </div>
-
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {entry.services.map((service) => (
-                              <span
-                                key={`${entry.productId}:${service.serviceType}`}
-                                className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/70"
-                              >
-                                {serviceTypeLabel(service.serviceType)}
-                                {service.isRequired ? ' • obrigatório' : ''}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="mt-3 text-xs text-white/55">
-                    Em breve você poderá contratar e agendar esses serviços diretamente aqui.
-                  </div>
-                </div>
-              ) : null}
-
-              {order && needsPaymentGate(order.status) ? (
-                <div className="mt-4 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
+                <div className="min-w-0">
+                  {order && needsPaymentGate(order.status) ? (
+                <div className="rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
                   <div className="text-sm font-semibold text-white/85">
                     Pagamento pendente
                   </div>
@@ -2123,7 +1761,7 @@ export default function ConsumerOrderDetailsPage({
 
                   <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/80">
                     Status:{' '}
-                    <span className="text-white/95">{String(order.status)}</span>
+                    <span className="text-white/95">{statusLabelPT(order.status)}</span>
                   </div>
 
                   <div className="mt-3 rounded-xl border border-white/15 bg-black/40 p-3">
@@ -2326,137 +1964,8 @@ export default function ConsumerOrderDetailsPage({
                     </button>
                   </div>
                 </div>
-              ) : (
-                <>
-                  {/* Entrega */}
-                  <div className="mt-4 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
-                    <div className="text-xs font-semibold text-white/85">
-                      Entrega
-                    </div>
-
-                    {!shipment ? (
-                      <div className="mt-2 text-sm text-white/70">
-                        Nenhuma entrega vinculada ainda para esta compra.
-                      </div>
-                    ) : (
-                      <div className="mt-2 grid gap-2 text-sm text-white/80">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="text-white/70">Entrega</span>
-
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs text-white/85">
-                              {shipment.id}
-                            </span>
-
-                            <button
-                              type="button"
-                              className="rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] font-semibold text-white/75 hover:bg-white/10"
-                              onClick={async () => {
-                                const ok = await copyText(shipment.id);
-                                setToast(
-                                  ok
-                                    ? '✅ ID da entrega copiado'
-                                    : 'Não foi possível copiar o ID da entrega',
-                                );
-                              }}
-                              title="Copiar ID da entrega"
-                            >
-                              Copiar
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="text-white/70">Status</span>
-                          <span className="text-white/95">
-                            {shipmentStatusPT(shipment.status)}
-                          </span>
-                        </div>
-
-                        {String(shipment.status ?? '').toUpperCase().trim() ===
-                          'DELIVERED' && !shipment.review ? (
-                          <div className="mt-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-100">
-                            Entrega concluída. Leva 30s: avalie agora para
-                            registrar sua experiência.
-                          </div>
-                        ) : null}
-
-                        {shipment.review ? (
-                          <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-100">
-                            ✅ Entrega avaliada (
-                            {reviewStarsLabel(shipment.review.rating)}★)
-                          </div>
-                        ) : shipment.status !== 'DELIVERED' ? (
-                          <div className="mt-3 rounded-xl border border-white/15 bg-white/5 p-3 text-sm text-white/75">
-                            Avaliação disponível após a entrega ser marcada como{' '}
-                            <b>DELIVERED</b>.
-                          </div>
-                        ) : (
-                          <div className="mt-3 rounded-xl border border-white/15 bg-white/5 p-3">
-                            <div className="text-xs font-semibold text-white/85">
-                              Avaliar entrega
-                            </div>
-
-                            <div className="mt-2 flex flex-wrap items-center gap-2">
-                              <label className="text-xs text-white/70">
-                                Nota (1–5)
-                              </label>
-                              <select
-                                value={reviewRating}
-                                onChange={(e) =>
-                                  setReviewRating(Number(e.target.value))
-                                }
-                                className="rounded-lg border border-white/15 bg-black/60 px-2 py-1 text-sm text-white/85"
-                                disabled={
-                                  reviewLoading || Boolean(shipment?.review)
-                                }
-                              >
-                                {[1, 2, 3, 4, 5].map((n) => (
-                                  <option key={n} value={n}>
-                                    {n}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <textarea
-                              value={reviewComment}
-                              onChange={(e) => setReviewComment(e.target.value)}
-                              placeholder="Opcional: como foi a entrega?"
-                              className="mt-2 w-full rounded-xl border border-white/15 bg-black/60 p-2 text-sm text-white/85 placeholder:text-white/50 focus:outline-none"
-                              disabled={
-                                reviewLoading || Boolean(shipment?.review)
-                              }
-                            />
-
-                            <div className="mt-2 flex items-center gap-2">
-                              <button
-                                type="button"
-                                disabled={
-                                  reviewLoading || Boolean(shipment?.review)
-                                }
-                                onClick={submitShipmentReview}
-                                className="rounded-lg bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                {shipment?.review
-                                  ? 'Avaliado'
-                                  : reviewLoading
-                                    ? 'Enviando…'
-                                    : 'Enviar avaliação'}
-                              </button>
-
-                              {reviewMsg ? (
-                                <div className="text-xs text-white/75">
-                                  {reviewMsg}
-                                </div>
-                              ) : null}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
+                  ) : (
+                    <>
                   {/* Pagamento (Marto) */}
                   {allow.canPay ? (
                     <div className="mt-4 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
@@ -2610,12 +2119,696 @@ export default function ConsumerOrderDetailsPage({
                       </div>
                     ) : null}
                   </div>
-                </>
+                    </>
+                  )}
+                </div>
+              </div>
+              {/* Card Post verificado */}
+              {canPost && !hidePostCard && (
+                <section className="mt-6 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
+                  <div className="flex flex-col gap-1">
+                    <div className="text-sm font-semibold text-white/85">
+                      Transformar em post verificado
+                    </div>
+
+                    {/* ✅ TEXTO AJUSTADO (coerente: só libera após confirmar) */}
+                    <div className="text-sm text-white/75">
+                      Após <span className="text-white/85">confirmar o recebimento</span>,
+                      você pode publicar sua experiência. O Marto marca como{' '}
+                      <span className="text-white/85">verificado</span> porque veio de um
+                      pedido real.
+                    </div>
+
+                    <div className="mt-2 text-xs text-white/70">
+                      Isso aparece no seu perfil público e pode aparecer no produto/na
+                      loja.
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {checkingPost ? (
+                      <span className="rounded-lg border border-white/15 bg-black/80 px-3 py-2 text-sm font-medium text-white/70">
+                        Checando…
+                      </span>
+                    ) : hasPost ? (
+                      <Link
+                        href={
+                          firstProductIdFromOrder(order)
+                            ? `/shop/p/${encodeURIComponent(
+                                String(firstProductIdFromOrder(order)),
+                              )}/posts`
+                            : `/dash/consumer/orders/${encodeURIComponent(order.id)}`
+                        }
+                        className="rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
+                      >
+                        ✅ Ver meu post no produto
+                      </Link>
+                    ) : (
+                      <Link
+                        href={`/dash/consumer/orders/${encodeURIComponent(
+                          order.id,
+                        )}/post?next=${encodeURIComponent(nextUrl)}`}
+                        className="rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
+                      >
+                        Criar post
+                      </Link>
+                    )}
+
+                    <button
+                      type="button"
+                      className="rounded-lg border border-white/15 bg-black/80 px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/5"
+                      onClick={() => {
+                        dismissForDays(orderId, 7);
+                        setHidePostCard(true);
+                        setToast('Ok — vou te lembrar depois.');
+                      }}
+                    >
+                      Agora não
+                    </button>
+                  </div>
+                </section>
               )}
             </div>
+            <div id="purchase-panel-delivery" hidden={activeView !== 'delivery'} className="min-w-0">
+              {order && needsPaymentGate(order.status) ? (
+                <div className="rounded-2xl border border-white/15 bg-neutral-950/75 p-4">
+                  <h2 className="font-semibold">Forma de recebimento</h2>
+                  <p className="mt-2 text-sm text-white/75">Escolha a entrega ou retirada no resumo, antes de confirmar o pagamento.</p>
+                  <button type="button" onClick={() => setViewSelection({ orderId, view: 'summary' })}
+                    className="mt-3 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm font-semibold hover:bg-white/15">Ir para o resumo</button>
+                </div>
+              ) : (
+                  <div className="mt-4 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
+                    <div className="text-xs font-semibold text-white/85">
+                      Entrega
+                    </div>
 
-            {/* Card Timeline */}
-            <div className="rounded-2xl border border-white/15 bg-neutral-950/75 p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur lg:col-span-2">
+                    {!shipment ? (
+                      <div className="mt-2 text-sm text-white/70">
+                        Nenhuma entrega vinculada ainda para esta compra.
+                      </div>
+                    ) : (
+                      <div className="mt-2 grid gap-2 text-sm text-white/80">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <span className="text-white/70">Entrega</span>
+
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span className="break-all font-mono text-xs text-white/85">
+                              {shipment.id}
+                            </span>
+
+                            <button
+                              type="button"
+                              className="rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] font-semibold text-white/75 hover:bg-white/10"
+                              onClick={async () => {
+                                const ok = await copyText(shipment.id);
+                                setToast(
+                                  ok
+                                    ? '✅ ID da entrega copiado'
+                                    : 'Não foi possível copiar o ID da entrega',
+                                );
+                              }}
+                              title="Copiar ID da entrega"
+                            >
+                              Copiar
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-white/70">Status</span>
+                          <span className="text-white/95">
+                            {shipmentStatusPT(shipment.status)}
+                          </span>
+                        </div>
+
+                        {String(shipment.status ?? '').toUpperCase().trim() ===
+                          'DELIVERED' && !shipment.review ? (
+                          <div className="mt-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-100">
+                            Entrega concluída. Leva 30s: avalie agora para
+                            registrar sua experiência.
+                          </div>
+                        ) : null}
+
+                        {shipment.review ? (
+                          <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-100">
+                            ✅ Entrega avaliada (
+                            {reviewStarsLabel(shipment.review.rating)}★)
+                          </div>
+                        ) : shipment.status !== 'DELIVERED' ? (
+                          <div className="mt-3 rounded-xl border border-white/15 bg-white/5 p-3 text-sm text-white/75">
+                            Avaliação disponível após a entrega ser marcada como{' '}
+                            <b>DELIVERED</b>.
+                          </div>
+                        ) : (
+                          <div className="mt-3 rounded-xl border border-white/15 bg-white/5 p-3">
+                            <div className="text-xs font-semibold text-white/85">
+                              Avaliar entrega
+                            </div>
+
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              <label className="text-xs text-white/70">
+                                Nota (1–5)
+                              </label>
+                              <select
+                                value={reviewRating}
+                                onChange={(e) =>
+                                  setReviewRating(Number(e.target.value))
+                                }
+                                className="rounded-lg border border-white/15 bg-black/60 px-2 py-1 text-sm text-white/85"
+                                disabled={
+                                  reviewLoading || Boolean(shipment?.review)
+                                }
+                              >
+                                {[1, 2, 3, 4, 5].map((n) => (
+                                  <option key={n} value={n}>
+                                    {n}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <textarea
+                              value={reviewComment}
+                              onChange={(e) => setReviewComment(e.target.value)}
+                              placeholder="Opcional: como foi a entrega?"
+                              className="mt-2 w-full rounded-xl border border-white/15 bg-black/60 p-2 text-sm text-white/85 placeholder:text-white/50 focus:outline-none"
+                              disabled={
+                                reviewLoading || Boolean(shipment?.review)
+                              }
+                            />
+
+                            <div className="mt-2 flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={
+                                  reviewLoading || Boolean(shipment?.review)
+                                }
+                                onClick={submitShipmentReview}
+                                className="rounded-lg bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {shipment?.review
+                                  ? 'Avaliado'
+                                  : reviewLoading
+                                    ? 'Enviando…'
+                                    : 'Enviar avaliação'}
+                              </button>
+
+                              {reviewMsg ? (
+                                <div className="text-xs text-white/75">
+                                  {reviewMsg}
+                                </div>
+                              ) : null}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+              )}
+            </div>
+            <div id="purchase-panel-services" hidden={activeView !== 'services'} className="min-w-0">
+              {order.serviceOfferSummary?.hasServiceOptions ? (
+                <div className="mt-4 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-semibold text-white/85">
+                        Profissionais para este pedido
+                      </div>
+                      <div className="mt-1 text-sm text-white/70">
+                        O Marto encontrou prestadores compatíveis com os serviços
+                        detectados nesta compra.
+                      </div>
+                    </div>
+
+                    <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/75">
+                      Pós-compra
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {order.serviceOfferSummary.serviceTypes.map((serviceType) => (
+                      <span
+                        key={serviceType}
+                        className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/85"
+                      >
+                        {serviceTypeLabel(serviceType)}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void loadProviderOptions()}
+                      disabled={providerOptionsLoading}
+                      className="rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {providerOptionsLoading
+                        ? 'Carregando profissionais…'
+                        : 'Ver profissionais para este pedido'}
+                    </button>
+
+                    {providerOptionsOpen ? (
+                      <button
+                        type="button"
+                        onClick={() => setProviderOptionsOpen(false)}
+                        className="rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-sm font-medium text-white/80 hover:bg-white/10"
+                      >
+                        Ocultar
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {providerOptionsError ? (
+                    <div className="mt-3 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100">
+                      {providerOptionsError}
+                    </div>
+                  ) : null}
+
+                  {providerOptionsOpen ? (
+                    <div className="mt-4">
+                      <div className="text-xs font-semibold text-white/70">
+                        Compatibilidade atual
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {providerOptionServiceTypes.map((serviceType) => (
+                          <span
+                            key={`provider-match:${serviceType}`}
+                            className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/70"
+                          >
+                            {serviceTypeLabel(serviceType)}
+                          </span>
+                        ))}
+                      </div>
+
+                      {serviceRequestError ? (
+                        <div className="mt-3 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100">
+                          {serviceRequestError}
+                        </div>
+                      ) : null}
+
+                      {providerOptionsLoading ? (
+                        <div className="mt-3 rounded-xl border border-white/15 bg-white/5 p-3 text-sm text-white/75">
+                          Buscando profissionais compatíveis…
+                        </div>
+                      ) : providerOptions.length === 0 ? (
+                        <div className="mt-3 rounded-xl border border-white/15 bg-white/5 p-3 text-sm text-white/75">
+                          Nenhum profissional compatível encontrado por enquanto.
+                        </div>
+                      ) : (
+                        <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                          {providerOptions.map((provider) => {
+                            const displayName =
+                              provider.profile?.displayName?.trim() ||
+                              provider.profile?.handle?.trim() ||
+                              `Prestador ${provider.id.slice(0, 8)}…`;
+                            const matchedCount = Array.isArray(
+                              provider.matchedServiceTypes,
+                            )
+                              ? provider.matchedServiceTypes.length
+                              : 0;
+
+                            const hasReviews =
+                              (provider.reputation?.reviewCount ?? 0) > 0;
+                            const hasHighReputation =
+                              hasReviews &&
+                              (provider.reputation?.averageRating ?? 0) >= 4.5;
+
+                            return (
+                              <div
+                                key={provider.id}
+                                className="rounded-xl border border-white/10 bg-white/5 p-3"
+                              >
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-semibold text-white/90">
+                                      {displayName}
+                                    </div>
+
+                                    <div className="mt-1 text-xs text-white/60">
+                                      {provider.city
+                                        ? `${provider.city}`
+                                        : 'Cidade não definida'}
+                                      {provider.cepPrefix
+                                        ? ` • CEP base ${provider.cepPrefix}`
+                                        : ''}
+                                    </div>
+
+                                    <div className="mt-1 text-xs text-white/60">
+                                      {provider.reputation?.reviewCount
+                                        ? `Nota média ${
+                                            provider.reputation.averageRating ?? '-'
+                                          } • ${provider.reputation.reviewCount} avaliação(ões)`
+                                        : 'Ainda sem avaliações'}
+                                    </div>
+
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                      {matchedCount > 0 ? (
+                                        <span className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/70">
+                                          Cobre {matchedCount} serviço
+                                          {matchedCount > 1 ? 's' : ''} deste
+                                          pedido
+                                        </span>
+                                      ) : null}
+
+                                      {matchedCount >= 2 ? (
+                                        <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
+                                          Melhor match
+                                        </span>
+                                      ) : null}
+
+                                      {hasHighReputation ? (
+                                        <span className="rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-200">
+                                          Alta reputação
+                                        </span>
+                                      ) : !hasReviews ? (
+                                        <span className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/60">
+                                          Novo no Marto
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  </div>
+
+                                  <span className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/70">
+                                    {provider.kind ?? 'GENERIC'}
+                                  </span>
+                                </div>
+
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                  {provider.specialties.map((specialty) => (
+                                    <span
+                                      key={`${provider.id}:${specialty}`}
+                                      className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/70"
+                                    >
+                                      {serviceTypeLabel(specialty)}
+                                    </span>
+                                  ))}
+                                </div>
+
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void requestServiceWithProvider(provider)
+                                    }
+                                    disabled={serviceRequestLoadingKey === provider.id}
+                                    className="rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-60"
+                                  >
+                                    {serviceRequestLoadingKey === provider.id
+                                      ? 'Solicitando…'
+                                      : 'Solicitar serviço com este profissional'}
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {orderServiceRequestsError ? (
+                <div className="mt-4 rounded-2xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100">
+                  {orderServiceRequestsError}
+                </div>
+              ) : null}
+
+              {reviewError ? (
+                <div className="mt-4 rounded-2xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100">
+                  {reviewError}
+                </div>
+              ) : null}
+
+              <div className="mt-4 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-semibold text-white/85">
+                      Serviços deste pedido
+                    </div>
+                    <div className="mt-1 text-sm text-white/70">
+                      Acompanhe as solicitações de serviço e avalie quando forem
+                      concluídas.
+                    </div>
+                  </div>
+
+                  <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/75">
+                    {orderServiceRequestsLoading
+                      ? 'Carregando…'
+                      : `${orderServiceRequests.length} solicitações`}
+                  </span>
+                </div>
+
+                {orderServiceRequestsLoading ? (
+                  <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/75">
+                    Carregando solicitações de serviço…
+                  </div>
+                ) : orderServiceRequests.length === 0 ? (
+                  <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/75">
+                    Este pedido ainda não possui solicitações de serviço.
+                  </div>
+                ) : (
+                  <div className="mt-4 grid gap-3">
+                    {[false, true].map((cancelled) => {
+                      const requests = orderServiceRequests.filter((request) =>
+                        (request.status === 'CANCELLED') === cancelled
+                      );
+                      if (requests.length === 0) return null;
+                      return (
+                        <details key={String(cancelled)} open={!cancelled} className="rounded-xl border border-white/10 p-3">
+                          <summary className="cursor-pointer text-sm font-semibold text-white/85">
+                            {cancelled ? 'Canceladas' : 'Ativas e concluídas'} ({requests.length})
+                          </summary>
+                          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                    {requests.map((request) => {
+                      const providerName =
+                        request.provider?.profile?.displayName?.trim() ||
+                        request.provider?.profile?.handle?.trim() ||
+                        'Prestador selecionado';
+
+                      const reviewBlockedReason = serviceReviewBlockReason(request, order);
+                      const selectedRating = reviewRatings[request.id] ?? 0;
+                      const selectedComment = reviewComments[request.id] ?? '';
+
+                      return (
+                        <div
+                          key={request.id}
+                          className="rounded-xl border border-white/10 bg-white/5 p-4"
+                        >
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold text-white/90">
+                                {request.title}
+                              </div>
+
+                              <div className="mt-1 text-xs text-white/60">
+                                {serviceTypeLabel(request.serviceType)} •{' '}
+                                {serviceRequestStatusLabel(request.status)}
+                              </div>
+
+                              {request.provider ? (
+                                <div className="mt-1 text-xs text-white/60">
+                                  Prestador: {providerName}
+                                </div>
+                              ) : null}
+
+                              {request.linkedProductId ? (
+                                <div className="mt-1 text-xs text-white/55">
+                                  Produto vinculado:{' '}
+                                  {request.linkedProductId.slice(0, 8)}…
+                                </div>
+                              ) : null}
+
+                              {request.notes ? (
+                                <p className="mt-2 text-sm text-white/70">
+                                  {request.notes}
+                                </p>
+                              ) : null}
+                            </div>
+
+                            <span
+                              className={[
+                                'rounded-full border px-3 py-1 text-xs font-semibold',
+                                request.status === 'COMPLETED'
+                                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+                                  : request.status === 'IN_PROGRESS'
+                                    ? 'border-indigo-500/30 bg-indigo-500/10 text-indigo-200'
+                                    : request.status === 'ASSIGNED'
+                                      ? 'border-sky-500/30 bg-sky-500/10 text-sky-200'
+                                      : request.status === 'CANCELLED'
+                                        ? 'border-red-500/30 bg-red-500/10 text-red-200'
+                                        : 'border-white/10 bg-white/5 text-white/70',
+                              ].join(' ')}
+                            >
+                              {serviceRequestStatusLabel(request.status)}
+                            </span>
+                          </div>
+
+                          {request.serviceReview ? (
+                            <div className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3">
+                              <div className="text-sm font-semibold text-emerald-200">
+                                Serviço avaliado
+                              </div>
+                              <div className="mt-1 text-sm text-emerald-100">
+                                Nota: {request.serviceReview.rating}/5
+                              </div>
+                              {request.serviceReview.comment ? (
+                                <div className="mt-1 text-sm text-emerald-100/90">
+                                  {request.serviceReview.comment}
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : request.status === 'COMPLETED' && reviewBlockedReason !== null ? (
+                            <div className="mt-4 rounded-xl border border-white/10 bg-black/30 p-3">
+                              <div className="text-sm font-semibold text-white/85">
+                                Avaliação indisponível
+                              </div>
+                              <p className="mt-1 text-sm text-white/65">
+                                {reviewBlockedReason}
+                              </p>
+                            </div>
+                          ) : request.status === 'COMPLETED' ? (
+                            <details className="mt-4 rounded-xl border border-white/10 bg-black/30 p-3">
+                              <summary className="cursor-pointer text-sm font-semibold text-white/85">
+                                Avaliar serviço
+                              </summary>
+                              <div className="mt-1 text-sm text-white/65">
+                                Conte ao Marto como foi esse atendimento.
+                              </div>
+
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                {[1, 2, 3, 4, 5].map((rating) => (
+                                  <button
+                                    key={`${request.id}:${rating}`}
+                                    type="button"
+                                    onClick={() =>
+                                      setReviewRatings((prev) => ({
+                                        ...prev,
+                                        [request.id]: rating,
+                                      }))
+                                    }
+                                    className={[
+                                      'rounded-full border px-3 py-1 text-xs font-semibold transition',
+                                      selectedRating === rating
+                                        ? 'border-white bg-white text-black'
+                                        : 'border-white/10 bg-white/5 text-white hover:bg-white/10',
+                                    ].join(' ')}
+                                  >
+                                    {rating}
+                                  </button>
+                                ))}
+                              </div>
+
+                              <div className="mt-3">
+                                <textarea
+                                  value={selectedComment}
+                                  onChange={(e) =>
+                                    setReviewComments((prev) => ({
+                                      ...prev,
+                                      [request.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Comentário opcional sobre o serviço…"
+                                  className="min-h-[88px] w-full rounded-2xl border border-white/15 bg-black/30 px-4 py-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-white/30"
+                                />
+                              </div>
+
+                              <div className="mt-3">
+                                <button
+                                  type="button"
+                                  onClick={() => void submitServiceReview(request)}
+                                  disabled={reviewSubmittingKey === request.id}
+                                  className="rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15 disabled:opacity-60"
+                                >
+                                  {reviewSubmittingKey === request.id
+                                    ? 'Enviando avaliação…'
+                                    : 'Enviar avaliação'}
+                                </button>
+                              </div>
+                            </details>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                          </div>
+                        </details>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              {order.serviceOfferSummary?.hasServiceOptions ? (
+                <div className="mt-4 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-semibold text-white/85">
+                        Serviços disponíveis para este pedido
+                      </div>
+                      <div className="mt-1 text-sm text-white/70">
+                        Este pedido pode receber serviços complementares na sua região.
+                      </div>
+                    </div>
+
+                    <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/75">
+                      Pós-compra
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {order.serviceOfferSummary.serviceTypes.map((serviceType) => (
+                      <span
+                        key={serviceType}
+                        className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/85"
+                      >
+                        {serviceTypeLabel(serviceType)}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="mt-4 grid gap-2">
+                    {order.serviceOfferSummary.items.map((entry) => {
+                      const product = productsById[String(entry.productId)];
+                      const title =
+                        product?.title?.trim() || `Produto ${String(entry.productId).slice(0, 8)}…`;
+
+                      return (
+                        <div
+                          key={entry.productId}
+                          className="rounded-xl border border-white/10 bg-white/5 p-3"
+                        >
+                          <div className="text-sm font-semibold text-white/90">{title}</div>
+
+                          <div className="mt-1 text-xs text-white/60">
+                            Quantidade: {entry.quantity}
+                          </div>
+
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {entry.services.map((service) => (
+                              <span
+                                key={`${entry.productId}:${service.serviceType}`}
+                                className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/70"
+                              >
+                                {serviceTypeLabel(service.serviceType)}
+                                {service.isRequired ? ' • obrigatório' : ''}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-3 text-xs text-white/55">
+                    Em breve você poderá contratar e agendar esses serviços diretamente aqui.
+                  </div>
+                </div>
+              ) : null}
+            </div>
+            <div id="purchase-panel-history" hidden={activeView !== 'history'} className="min-w-0">
+            <div className="rounded-2xl border border-white/15 bg-neutral-950/75 p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur min-w-0">
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
                   <div className="text-sm font-semibold text-white">Histórico</div>
@@ -2703,72 +2896,7 @@ export default function ConsumerOrderDetailsPage({
                   ))}
                 </div>
               )}
-
-              {/* Card Post verificado */}
-              {canPost && !hidePostCard && (
-                <section className="mt-6 rounded-2xl border border-white/15 bg-neutral-950/75 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)] backdrop-blur">
-                  <div className="flex flex-col gap-1">
-                    <div className="text-sm font-semibold text-white/85">
-                      Transformar em post verificado
-                    </div>
-
-                    {/* ✅ TEXTO AJUSTADO (coerente: só libera após confirmar) */}
-                    <div className="text-sm text-white/75">
-                      Após <span className="text-white/85">confirmar o recebimento</span>,
-                      você pode publicar sua experiência. O Marto marca como{' '}
-                      <span className="text-white/85">verificado</span> porque veio de um
-                      pedido real.
-                    </div>
-
-                    <div className="mt-2 text-xs text-white/70">
-                      Isso aparece no seu perfil público e pode aparecer no produto/na
-                      loja.
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {checkingPost ? (
-                      <span className="rounded-lg border border-white/15 bg-black/80 px-3 py-2 text-sm font-medium text-white/70">
-                        Checando…
-                      </span>
-                    ) : hasPost ? (
-                      <Link
-                        href={
-                          firstProductIdFromOrder(order)
-                            ? `/shop/p/${encodeURIComponent(
-                                String(firstProductIdFromOrder(order)),
-                              )}/posts`
-                            : `/dash/consumer/orders/${encodeURIComponent(order.id)}`
-                        }
-                        className="rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
-                      >
-                        ✅ Ver meu post no produto
-                      </Link>
-                    ) : (
-                      <Link
-                        href={`/dash/consumer/orders/${encodeURIComponent(
-                          order.id,
-                        )}/post?next=${encodeURIComponent(nextUrl)}`}
-                        className="rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
-                      >
-                        Criar post
-                      </Link>
-                    )}
-
-                    <button
-                      type="button"
-                      className="rounded-lg border border-white/15 bg-black/80 px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/5"
-                      onClick={() => {
-                        dismissForDays(orderId, 7);
-                        setHidePostCard(true);
-                        setToast('Ok — vou te lembrar depois.');
-                      }}
-                    >
-                      Agora não
-                    </button>
-                  </div>
-                </section>
-              )}
+            </div>
             </div>
           </section>
         )}

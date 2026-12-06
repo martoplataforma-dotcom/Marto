@@ -16796,3 +16796,264 @@ Nenhuma API externa ativada.
 Proxima etapa oficial: 4 - Equipe e permissoes.
 Financeiro operacional completo permanece na etapa 8.
 Integracao real Mercado Livre permanece adiada.
+
+## Checkpoint - Etapa 3 - reorganizacao visual e elegibilidade das avaliacoes
+
+Data: 2026-12-05.
+Etapa oficial: 3 - Pedido canonico para pedidos externos.
+Branch: feat/marto-ops-integration.
+
+Checkpoint anterior:
+d9051ad511c317d37a3055cc1ed3099499fabb49
+
+### Arquivo implementado
+
+- apps/web/app/dash/consumer/orders/[id]/page.tsx
+
+SHA256 final:
+238C9A4C183E1B786F7AF31A4C2AEE58C6902336F35C9F12F20C747FB33FFB6D
+
+### Reorganizacao visual
+
+Problemas anteriores:
+- Coluna principal excessivamente estreita.
+- Historico ocupando grande area com pouco conteudo.
+- Solicitacoes de servicos sempre expandidas.
+- Pagamento distante das informacoes principais.
+- Quebra excessiva de textos e identificadores.
+
+Implementacao:
+- Cabecalho compartilhado.
+- Melhor aproveitamento da largura disponivel.
+- Quatro paineis de navegacao: Resumo, Entrega,
+  Servicos e Historico.
+- Produtos organizados em cards responsivos.
+- Pagamento pendente priorizado no resumo.
+- Escolha de entrega ou retirada preservada no
+  fluxo de pagamento.
+- Solicitacoes canceladas recolhidas por padrao.
+- Formularios de avaliacao expansiveis.
+- Paineis mantidos montados durante a navegacao.
+- Selecao visual vinculada ao identificador do pedido.
+- Funcoes operacionais e requisicoes HTTP preservadas.
+- Modais existentes preservados.
+- Expressoes monetarias preservadas.
+
+Nenhum registro foi excluido para reduzir a altura
+da pagina.
+
+### Inconsistencia preexistente nas avaliacoes
+
+Durante a validacao, o endpoint:
+
+POST /api/service-requests/reviews
+
+retornou HTTP 400 com a mensagem de solicitacao
+sem prestador vinculado.
+
+A auditoria confirmou que a interface anterior
+permitia avaliar solicitacoes concluidas sem
+verificar previamente a existencia do prestador.
+
+O backend ja impedia essa operacao.
+
+A reorganizacao visual nao introduziu essa
+condicao de elegibilidade incorreta.
+
+### Correcao implementada
+
+Funcoes locais acrescentadas:
+- serviceReviewBlockReason.
+- getServiceReviewErrorMessage.
+
+Regras verificadas:
+- Solicitacao concluida.
+- Prestador vinculado.
+- Correspondencia com o pedido.
+- Correspondencia com o titular do pedido.
+- Ausencia de avaliacao anterior.
+
+A regra compartilhada protege tanto a exibicao
+do formulario quanto a funcao de envio.
+
+Solicitacoes inelegiveis nao devem gerar POST.
+
+A interface apresenta Avaliacao indisponivel
+e informa o motivo correspondente.
+
+Mensagens de erros HTTP esperados sao aproveitadas.
+Erros internos representados por ApiError 5xx
+recebem mensagem generica.
+
+A protecao do backend permanece intacta.
+
+### Validacoes tecnicas
+
+- 136/136 testes monetarios permanentes.
+- 15/15 cenarios de elegibilidade em memoria.
+- 8/8 cenarios de mensagens de erro em memoria.
+- 12 solicitacoes inelegiveis bloqueadas antes do POST.
+- Nota invalida bloqueada.
+- Envio elegivel testado com API simulada.
+- Atualizacao local apos resposta simulada de sucesso.
+- Rejeicao HTTP 400 tratada corretamente.
+- Nenhuma avaliacao local criada na rejeicao.
+- TypeScript do Web aprovado.
+- ESLint: zero erros e tres avisos preexistentes.
+- Diff, escopo e integridade SHA256 aprovados.
+
+### Validacao visual desktop
+
+As quatro abas foram conferidas mediante imagens.
+
+Pedido utilizado:
+352478b1-02f4-4c85-977c-31f9ff58de9f
+
+Resultados:
+- Total dos itens: R$ 100,00.
+- Preco unitario: R$ 100,00.
+- Subtotal: R$ 100,00.
+- Resumo do Marto Pay: R$ 100,00.
+- Sete solicitacoes preservadas.
+- Dois servicos concluidos.
+- Cinco servicos cancelados.
+- Expansao das solicitacoes canceladas conferida.
+- Formularios de avaliacao expansiveis conferidos
+  antes da correcao de elegibilidade.
+- Duas solicitacoes concluidas identificadas pela
+  interface como sem prestador vinculado.
+- Mensagens de avaliacao indisponivel conferidas.
+
+### Validacao visual mobile
+
+Emulacao no Chrome:
+- iPhone 16 Pro.
+- Viewport informado: 440 x 956.
+
+Conferidos:
+- Resumo.
+- Servicos.
+- Pagamento.
+- Identificacao do pedido.
+- Navegacao pelas abas.
+- Cards de produtos responsivos.
+- Cards de servicos em coluna unica.
+- Solicitacoes canceladas recolhidas.
+- Mensagens de elegibilidade legiveis.
+- Resumo monetario.
+- Retirada e entrega.
+- Metodo PIX.
+- Botoes de pagamento e atualizacao.
+
+Nenhum corte horizontal aparente nas capturas.
+
+O indicador de desenvolvimento do Next.js
+sobrepoe parcialmente o botao de pagamento.
+Conferir sua ausencia no build de producao.
+
+Nenhum pagamento foi executado durante a validacao.
+
+### Pendencias estruturais de servicos e reputacao
+
+SR-01 - Preservacao do prestador historico.
+
+O modelo ServiceRequest possui providerId opcional
+e relacao com onDelete: SetNull.
+
+A exclusao de um prestador pode remover o vinculo
+historico de solicitacoes existentes.
+
+Investigar politica de inativacao e preservacao
+da identidade historica.
+
+SR-02 - Preservacao das avaliacoes.
+
+A relacao ServiceReview com ServiceProvider
+possui onDelete: Cascade.
+
+Revisar a politica de exclusao, privacidade,
+retencao e integridade da reputacao.
+
+SR-03 - Solicitacoes concluidas sem prestador.
+
+A operacao atual de conclusao exige o prestador
+vinculado e status IN_PROGRESS.
+
+A origem dos registros sem vinculo ainda nao
+foi comprovada.
+
+Investigar dados antigos, exclusoes e operacoes
+historicas antes de propor qualquer reparacao.
+
+Nao inventar vinculos.
+Nao excluir registros para mascarar inconsistencias.
+
+SR-04 - Armazenamento mock.
+
+O controller ainda possui armazenamento em memoria,
+enquanto as operacoes principais utilizam Prisma.
+
+Revisar a autoridade dos dados e a autorizacao
+do endpoint individual de consulta.
+
+SR-05 - Transicoes e concorrencia.
+
+As transicoes fazem verificacao previa seguida
+de atualizacao.
+
+Auditar atomicidade, concorrencia, autorizacao
+e integridade das mudancas de status.
+
+Esses pontos exigem auditoria propria e nao foram
+corrigidos neste checkpoint.
+
+### Limitacoes e validacoes pendentes
+
+- O envio real de uma avaliacao elegivel nao foi comprovado.
+- Testes de envio foram executados com API simulada.
+- A origem historica dos vinculos ausentes permanece aberta.
+- A preservacao de comentarios ao trocar de aba ainda
+  precisa de teste interativo com servico elegivel.
+- O botao Ir para o resumo ainda precisa de confirmacao
+  funcional explicita.
+- Mobile conferido visualmente em uma resolucao emulada.
+- Demais resolucoes e estados do pedido permanecem pendentes.
+- Nao houve validacao funcional de pagamentos.
+- Nao houve build global.
+- Tres avisos ESLint preexistentes permanecem.
+- Testes completos dos filtros do consumidor pendentes.
+
+As verificacoes estruturais de preservacao das funcoes
+nao substituem a regressao funcional.
+
+### Continuidade obrigatoria
+
+Microetapa concluida:
+- Reorganizacao visual do detalhe do consumidor.
+- Correcao local da elegibilidade das avaliacoes.
+
+Proxima acao:
+- Auditoria monetaria do backend.
+- Identificar calculos de valor dos pedidos.
+- Identificar conversoes de Decimal para number.
+- Conferir valores efetivamente utilizados em cobrancas.
+- Identificar limites dos campos monetarios persistidos.
+- Verificar consistencia entre pedidos e pagamentos.
+
+Depois:
+1. Corrigir os riscos monetarios confirmados.
+2. Executar regressao global.
+3. Revisar pendencias e contratos da etapa 3.
+4. Encerrar a etapa 3 somente apos aprovacao.
+
+Pendencias estruturais de servicos e reputacao devem
+ser consideradas na revisao de encerramento da etapa 3
+e encaminhadas ao modulo responsavel.
+
+Nenhuma alteracao na API, Payments, Wallet ou Prisma.
+Nenhuma migration ou alteracao no banco.
+Nenhuma API externa ativada.
+
+Proxima etapa oficial: 4 - Equipe e permissoes.
+Financeiro operacional completo permanece na etapa 8.
+Integracao real Mercado Livre permanece adiada.
