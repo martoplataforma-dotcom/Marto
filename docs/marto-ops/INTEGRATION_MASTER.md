@@ -17057,3 +17057,397 @@ Nenhuma API externa ativada.
 Proxima etapa oficial: 4 - Equipe e permissoes.
 Financeiro operacional completo permanece na etapa 8.
 Integracao real Mercado Livre permanece adiada.
+
+## Checkpoint - Etapa 3 - fundacao monetaria canonica do backend
+
+Data: 2026-12-06.
+Etapa oficial: 3 - Pedido canonico para pedidos externos.
+Branch: feat/marto-ops-integration.
+
+Checkpoint anterior:
+9b768edfb5360f741fed719d986f94f6a7f01746
+
+### Objetivo
+
+Estabelecer uma fundacao de calculo monetario exato
+para os pedidos do ecossistema Marto.
+
+Esta microetapa nao implementa o financeiro operacional
+completo e nao substitui os modulos financeiros existentes.
+
+### Arquivos acrescentados
+
+apps/api/src/modules/orders/order-money.ts
+
+SHA256:
+C88493582A923DBA57882AEDC5E553662F2EF8F7421934DDDFBE725B132AC511
+
+apps/api/src/modules/orders/order-money.spec.ts
+
+SHA256:
+ADD91A31F63594C817E3C75D1C92DD4161402E77D31D2215E1731471E2344937
+
+### Contratos implementados
+
+parseOrderUnitPriceCents:
+- Aceita strings decimais canonicas e Prisma.Decimal.
+- Rejeita numeros JavaScript recebidos diretamente.
+- Rejeita valores negativos, invalidos e desconhecidos.
+- Preserva precos legitimamente iguais a zero.
+- Rejeita precisao decimal nao representavel.
+- Respeita Decimal(12,2) de OrderItem.unitPrice.
+- Limite de 999999999999 centavos por unidade.
+- Nao utiliza arredondamento monetario silencioso.
+
+orderItemsTotalCents:
+- Exige colecao nao vazia.
+- Exige campos canonicos quantity e unitPrice.
+- Quantidade inteira positiva.
+- Quantidade maxima de 2147483647.
+- Multiplicacao e soma em centavos inteiros seguros.
+- Rejeita estouro de Number.MAX_SAFE_INTEGER.
+- Um item invalido invalida o total completo.
+- Nao ignora itens invalidos.
+- Nao utiliza campos alternativos como fallback.
+- Nao modifica os itens originais.
+- Nao inclui frete, descontos ou taxas.
+
+formatOrderCentsDecimal:
+- Serializa centavos inteiros em string decimal exata.
+- Preserva dois digitos decimais.
+- Nao utiliza divisao monetaria em ponto flutuante.
+- Rejeita valores negativos, invalidos ou inseguros.
+- Nao aplica limites especificos do destino persistido.
+
+### Limites monetarios
+
+OrderItem.unitPrice:
+Decimal(12,2), maximo de R$ 9999999999.99.
+
+Product.priceCents, Payment.amountCents e Payout.amountCents:
+Int, maximo positivo de 2147483647 centavos.
+
+PixCharge.amount, WalletHold.amount e LedgerEntry.amount:
+Decimal(14,2), maximo positivo de R$ 999999999999.99.
+
+Limite de calculo da fundacao:
+Number.MAX_SAFE_INTEGER centavos.
+
+Os limites de calculo e persistencia sao independentes.
+
+Um total calculavel nao e automaticamente elegivel
+para cobranca ou persistencia em qualquer modelo.
+
+As validacoes especificas dos destinos financeiros
+ainda precisam ser implementadas nos respectivos fluxos.
+
+### Origem e autoridade dos valores
+
+Venda nativa:
+- Preco autorizado pelo servidor.
+- Catalogo e condicoes comerciais validas.
+- Preco historico preservado no pedido.
+
+Venda externa:
+- Preco original do canal de venda.
+- Nao substituir pelo preco atual do catalogo Marto.
+- Nao gerar cobranca nativa automaticamente.
+- Nao modificar fatos financeiros do canal.
+
+A fundacao implementada calcula os valores dos itens.
+Ainda nao estabelece autoridade comercial sobre a
+origem dos precos ou elegibilidade para pagamento.
+
+### Validacoes permanentes
+
+TDD RED:
+- Testes criados antes da implementacao.
+- Ausencia esperada do modulo order-money confirmada.
+
+TDD GREEN:
+- 101/101 testes permanentes API aprovados.
+- Nenhum teste ignorado ou desativado.
+- Nenhum teste pendente.
+- 136/136 testes monetarios Web aprovados na regressao.
+
+Formatacao:
+- Dois diagnosticos Prettier da implementacao corrigidos.
+- 37 diagnosticos Prettier do spec corrigidos.
+- Primeira tentativa de comparacao AST interrompida
+  antes da gravacao por incluir SourceFile.text.
+- Comparador corrigido e submetido a 7 autoverificacoes.
+- Estrutura TypeScript preservada.
+- Estrutura JavaScript compilado preservada.
+- Valores e expressoes dos testes preservados.
+- ESLint dos dois arquivos aprovado.
+- TypeScript de build aprovado sem emissao.
+
+Fingerprint AST TypeScript:
+AE0D37EB1D42E1E8FB819EDA9EC3222866AB5B094C046FB71AAE714E19E4DD84
+
+Fingerprint AST JavaScript:
+64CACBAE95D196DB683C4A0457F94A907FFFB8D49D142AD93086740701B4A1D9
+
+### Auditoria adversarial
+
+Foram executadas as funcoes reais da API e do Web,
+transpiladas em memoria.
+
+Referencia independente:
+BigInt.
+
+Gerador pseudoaleatorio deterministico:
+Seed 20261206.
+
+Resultados:
+- 60000 verificacoes de conversao de precos.
+- 80000 verificacoes de calculo de pedidos.
+- 20000 verificacoes de serializacao decimal.
+- 51 verificacoes de limites explicitos.
+- 72 verificacoes de entradas invalidas.
+- 3 verificacoes de acumulacao extrema.
+
+Total:
+160126/160126 verificacoes aprovadas.
+
+Pedidos sinteticos:
+- 20000 pedidos avaliados.
+- 18333 pedidos validos calculados.
+- 1667 pedidos rejeitados corretamente por overflow.
+
+Compatibilidade API e Web comprovada no dominio
+comum efetivamente testado.
+
+Diferencas intencionais:
+- API aceita Prisma.Decimal.
+- API rejeita number como preco de entrada.
+- API valida limite de quantidade do Prisma.
+- Web possui regras proprias de entrada e exibicao.
+
+A auditoria nao constitui equivalencia universal
+entre todos os tipos de entrada dos dois ambientes.
+
+As 160126 verificacoes foram executadas em memoria.
+Nao constituem novos testes permanentes versionados.
+
+### Baseline TypeScript global
+
+TypeScript instalado durante a auditoria:
+5.9.3.
+
+A verificacao global identificou 123 erros em quatro
+arquivos de testes da integracao Mercado Livre.
+
+Comparacao em memoria:
+- Baseline anterior: 123 erros.
+- Estado com os novos arquivos: 123 erros.
+- Novos diagnosticos: zero.
+- Diagnosticos removidos: zero.
+- Erros nos novos arquivos: zero.
+- Diagnosticos integralmente identicos.
+
+Comparacao realizada antes da formatacao final,
+cuja estrutura sintatica foi preservada.
+
+Pendencias:
+
+TS-01:
+sales-channel-credential.module.spec.ts
+1 erro de tipagem.
+
+TS-02:
+mercado-livre-prisma-credential.store.spec.ts
+2 erros de tipagem.
+
+TS-03:
+mercado-livre.fetch-transport.spec.ts
+34 erros de tipagem.
+
+TS-04:
+mercado-livre.oauth-fetch-transport.spec.ts
+86 erros de tipagem.
+
+Total: 123 erros anteriores.
+
+Nenhuma configuracao TypeScript foi flexibilizada.
+Nenhum teste anterior foi removido ou desativado.
+
+TypeScript global permanece pendente.
+TypeScript de build passou sem emissao.
+
+Essas verificacoes nao substituem um build completo.
+
+### Pendencias identificadas na auditoria do backend
+
+MON-01 - Autoridade dos precos nativos.
+
+OrdersService.createOrder utiliza preco recebido
+na entrada e possui fallback monetario de MVP.
+
+Corrigir a autoridade comercial no servidor.
+Validar produto, lojista, quantidade e preco autorizado.
+Remover valores monetarios arbitrarios.
+Preservar precos historicos de pedidos existentes.
+
+MON-02 - Precisao dos precos externos.
+
+A ingestao utiliza Prisma.Decimal e valida
+finitude e nao negatividade.
+
+Ainda precisa validar escala decimal representavel
+e limites de persistencia sem arredondamento silencioso.
+
+Nao alterar a autoridade do canal de origem.
+
+MON-03 - Calculos de cobranca fragmentados.
+
+Existem calculos independentes em OrdersService,
+PaymentsService e PaymentsController.
+
+Um dos fluxos pode ignorar itens invalidos.
+
+Integrar a fundacao canonica aos caminhos existentes,
+preservando contratos HTTP e comportamento autorizado.
+
+MON-04 - Composicao do valor cobrado.
+
+Distinguir:
+- Total dos itens.
+- Frete autorizado.
+- Descontos.
+- Taxas.
+- Total efetivamente cobrado.
+
+O frete possui valores fixos de MVP.
+Nao transforma-los em politica comercial definitiva.
+
+MON-05 - Limites financeiros de persistencia.
+
+Validar montantes conforme o destino:
+Payment, Payout, PixCharge, WalletHold e LedgerEntry.
+
+Nao confundir limite de calculo com limite de cobranca.
+Definir tratamento explicito para pedidos com total zero.
+
+MON-06 - Autoridade do pagamento multicanal.
+
+Impedir que uma venda externa seja tratada
+automaticamente como uma nova cobranca Marto Pay.
+
+Separar fatos externos de operacoes nativas.
+
+### Pendencias de seguranca financeira
+
+PAY-01 - Autorizacao das operacoes.
+
+Existem metodos de confirmacao e repasse sem
+verificacao explicita de ator no codigo analisado.
+
+Nao foi identificado guard JWT global nas fontes
+auditadas.
+
+Verificar guards locais, propriedade dos recursos,
+permissoes e protecoes efetivas.
+
+PAY-02 - Isolamento do ambiente mock.
+
+Os simuladores nao possuem restricao explicita
+ao ambiente de desenvolvimento nos metodos analisados.
+
+Definir protecao fail-closed para producao.
+Nao ativar pagamentos reais neste checkpoint.
+
+PAY-03 - Autoridade da confirmacao de pagamento.
+
+A matriz de status permite transicao do comprador
+de CREATED para PAID no codigo anteriormente auditado.
+
+Revisar a origem autorizada do fato financeiro.
+
+Alteracao operacional de status nao pode substituir
+confirmacao financeira legitima.
+
+PAY-04 - Atomicidade.
+
+Criacao de pedido, reserva, confirmacao e liquidacao
+possuem operacoes cuja atomicidade exige revisao.
+
+Verificar efeitos de falhas intermediarias.
+
+PAY-05 - Idempotencia e concorrencia.
+
+Verificacoes previas de existencia nao garantem,
+isoladamente, exclusividade sob concorrencia.
+
+Auditar cobrancas, liquidacoes e repasses repetidos.
+
+PAY-06 - Carteira e liquidacao.
+
+WalletService e SettlementService possuem calculos
+com Number e operacoes que exigem revisao de limites,
+precisao, concorrencia e integridade contabil.
+
+Preservar o modelo existente.
+Nao criar carteira financeira paralela.
+
+### Limites da auditoria
+
+Os riscos foram identificados mediante analise
+de codigo e testes sinteticos.
+
+Nao foram comprovados:
+- Incidentes financeiros reais.
+- Cobrancas duplicadas no banco.
+- Exploracao de rotas.
+- Exposicao publica efetiva.
+- Integridade completa do fluxo de pagamento.
+
+As pendencias de seguranca financeira devem ser
+tratadas antes de qualquer liberacao em producao
+ou ativacao de pagamentos reais.
+
+O checkpoint representa aprovacao da fundacao
+de calculo, nao do sistema financeiro completo.
+
+### Continuidade
+
+Microetapa concluida:
+Fundacao monetaria canonica do backend.
+
+Proxima microetapa:
+Auditoria direcionada da criacao de pedidos nativos,
+com foco em OrdersService.createOrder e seus chamadores.
+
+Antes de modificar:
+- Conferir contrato atual do controller.
+- Conferir catalogo e propriedade do produto.
+- Conferir checkout e demais chamadores.
+- Conferir precos e quantidades recebidos.
+- Conferir criacao da reserva na carteira.
+- Definir testes de autoridade comercial.
+- Preservar os pedidos existentes.
+
+Continuacao:
+1. Protecao dos precos nativos.
+2. Validacao dos precos externos.
+3. Integracao aos calculos de cobranca.
+4. Limites monetarios por destino.
+5. Protecao da autoridade e origem dos pagamentos.
+6. Autorizacao, atomicidade e idempotencia.
+7. Saneamento TS-01 a TS-04.
+8. Regressao global e builds completos.
+9. Revisao das pendencias e encerramento da etapa 3.
+
+Nenhuma pendencia anterior e encerrada
+automaticamente por este checkpoint.
+
+Nenhum service existente alterado.
+Nenhuma rota da API alterada.
+Nenhuma migration.
+Nenhuma alteracao no banco.
+Nenhum pagamento executado.
+Nenhuma API externa ativada.
+
+Etapa 4 - Equipe e permissoes permanece posterior.
+Etapa 8 - Financeiro operacional permanece posterior.
+Integracao real Mercado Livre permanece adiada.
